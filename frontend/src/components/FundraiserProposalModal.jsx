@@ -198,7 +198,7 @@ export default function FundraiserProposalModal({ quotation, onClose, onUpdated 
                   ${totalQuoteUsd} USD
                 </span>
                 <span className="text-[10px] text-[#367c35] font-mono font-bold block">
-                  PKR {formatCurrency(prop.finalTotalPkr || quotation.calculation?.totals?.finalTotal || 0)} Total
+                  {formatCurrency(prop.finalTotalPkr || quotation.calculation?.totals?.finalTotal || 0)} Total
                 </span>
               </div>
             </div>
@@ -251,7 +251,7 @@ export default function FundraiserProposalModal({ quotation, onClose, onUpdated 
                     </div>
                     <div className="text-right">
                       <span className="font-mono font-bold text-[#10182b] block">
-                        PKR {formatCurrency(item.unitCostPkr)}
+                        {formatCurrency(item.unitCostPkr)}
                       </span>
                       <span className="text-[10px] text-[#64748b] font-mono">
                         ${(item.unitCostPkr / 280).toFixed(2)} USD

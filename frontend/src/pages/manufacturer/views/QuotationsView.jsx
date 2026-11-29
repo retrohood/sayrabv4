@@ -548,7 +548,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                       </p>
                       {quote.manufacturerProposal?.marginPercent && (
                         <p className="text-[#367c35] font-bold">
-                          Configured Margin: {quote.manufacturerProposal.marginPercent}% (PKR {formatCurrency(quote.manufacturerProposal.marginAmountPkr)})
+                          Configured Margin: {quote.manufacturerProposal.marginPercent}% ({formatCurrency(quote.manufacturerProposal.marginAmountPkr)})
                         </p>
                       )}
                     </div>
@@ -768,13 +768,13 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                       Manufacturer Costing & Rate Editor
                     </h3>
                     <p className="text-xs text-[#64748b]">
-                      Edit unit production rates (PKR). Adjusting the margin percentage automatically recalculates unit landed prices and batch totals in real-time.
+                      Edit unit production rates (USD). Adjusting the margin percentage automatically recalculates unit landed prices and batch totals in real-time.
                     </p>
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] font-mono text-[#64748b] uppercase">Live Exchange Benchmark</span>
                     <span className="text-xs font-mono font-bold text-[#10182b] block">
-                      1 USD = {USD_EXCHANGE_RATE} PKR
+                      1 USD = {USD_EXCHANGE_RATE} PKR (reference rate)
                     </span>
                   </div>
                 </div>
@@ -783,7 +783,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   <div className="p-3 rounded-2xl bg-white border border-[#e5e9e3] space-y-1">
                     <label className="text-[10px] font-bold text-[#64748b] uppercase block">
-                      1. Fabric Cost (PKR)
+                      1. Fabric Cost (USD)
                     </label>
                     <input
                       type="number"
@@ -798,7 +798,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
 
                   <div className="p-3 rounded-2xl bg-white border border-[#e5e9e3] space-y-1">
                     <label className="text-[10px] font-bold text-[#64748b] uppercase block">
-                      2. Stitching / CMT (PKR)
+                      2. Stitching / CMT (USD)
                     </label>
                     <input
                       type="number"
@@ -813,7 +813,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
 
                   <div className="p-3 rounded-2xl bg-white border border-[#e5e9e3] space-y-1">
                     <label className="text-[10px] font-bold text-[#64748b] uppercase block">
-                      3. Embroidery / Print (PKR)
+                      3. Embroidery / Print (USD)
                     </label>
                     <input
                       type="number"
@@ -828,7 +828,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
 
                   <div className="p-3 rounded-2xl bg-white border border-[#e5e9e3] space-y-1">
                     <label className="text-[10px] font-bold text-[#64748b] uppercase block">
-                      4. Trims & Ribbing (PKR)
+                      4. Trims & Ribbing (USD)
                     </label>
                     <input
                       type="number"
@@ -843,7 +843,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
 
                   <div className="p-3 rounded-2xl bg-white border border-[#e5e9e3] space-y-1">
                     <label className="text-[10px] font-bold text-[#64748b] uppercase block">
-                      5. Courier Shipping (PKR)
+                      5. Courier Shipping (USD)
                     </label>
                     <input
                       type="number"
@@ -858,7 +858,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
 
                   <div className="p-3 rounded-2xl bg-white border border-[#e5e9e3] space-y-1">
                     <label className="text-[10px] font-bold text-[#64748b] uppercase block">
-                      6. Pattern Overhead (PKR)
+                      6. Pattern Overhead (USD)
                     </label>
                     <input
                       type="number"
@@ -938,10 +938,10 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5 rounded-2xl bg-white border border-[#e5e9e3] text-center shadow-xs">
                   <div>
                     <span className="text-[10px] text-[#64748b] uppercase font-bold block">
-                      Direct Unit Cost (PKR)
+                      Direct Unit Cost (USD)
                     </span>
                     <span className="text-lg font-black font-mono text-[#10182b]">
-                      PKR {formatCurrency(calculatedProposal.subtotalCostPkr)}
+                      {formatCurrency(calculatedProposal.subtotalCostPkr)}
                     </span>
                     <span className="text-[10px] text-[#64748b] block">
                       ${(calculatedProposal.subtotalCostPkr / USD_EXCHANGE_RATE).toFixed(2)} USD before margin
@@ -953,7 +953,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                       Margin Amount ({calculatedProposal.marginPercent}%)
                     </span>
                     <span className="text-lg font-black font-mono text-[#0ea5c6]">
-                      +PKR {formatCurrency(calculatedProposal.marginAmountPkr)}
+                      +{formatCurrency(calculatedProposal.marginAmountPkr)}
                     </span>
                     <span className="text-[10px] text-[#0ea5c6] block">
                       +${(calculatedProposal.marginAmountPkr / USD_EXCHANGE_RATE).toFixed(2)} USD / unit
@@ -968,7 +968,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                       ${calculatedProposal.landedUnitUsd} USD
                     </span>
                     <span className="text-[10px] text-[#367c35] block">
-                      PKR {formatCurrency(calculatedProposal.finalTotalUnitPkr)} / unit
+                      {formatCurrency(calculatedProposal.finalTotalUnitPkr)} / unit
                     </span>
                   </div>
 
@@ -980,7 +980,7 @@ export default function QuotationsView({ quotations = [], onRefresh }) {
                       ${calculatedProposal.totalPriceUsd} USD
                     </span>
                     <span className="text-[10px] text-[#64748b] block font-mono">
-                      PKR {formatCurrency(calculatedProposal.finalTotalBatchPkr)} total
+                      {formatCurrency(calculatedProposal.finalTotalBatchPkr)} total
                     </span>
                   </div>
                 </div>

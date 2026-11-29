@@ -423,7 +423,7 @@ export default function FundraiserStoreView({ campaigns = [] }) {
           <div className="p-4 bg-[#89ca2e]/10 border border-[#89ca2e]/30 rounded-2xl space-y-3">
             <div>
               <div className="flex justify-between items-center text-xs font-bold text-[#10182b] mb-1">
-                <span>Retail Price (PKR)</span>
+                <span>Retail Price (USD)</span>
                 <span className="text-[#367c35] text-sm font-black">{formatCurrency(retailPrice)}</span>
               </div>
               <input

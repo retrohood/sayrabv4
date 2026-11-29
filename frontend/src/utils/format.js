@@ -1,9 +1,13 @@
+// Stored campaign, donation, and product amounts remain in PKR for API compatibility.
+// The public UI presents those values in USD using the project's fixed reference rate.
+export const PKR_PER_USD = 273;
+
 export const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-PK', {
     style: 'currency',
-    currency: 'PKR',
-    maximumFractionDigits: 0,
-  }).format(amount);
+    currency: 'USD',
+    maximumFractionDigits: 2,
+  }).format(Number(amount || 0) / PKR_PER_USD);
 };
 
 export const formatDate = (date) => {

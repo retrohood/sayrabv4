@@ -75,7 +75,7 @@ We are urgently reaching out for our campaign "${formData.title}".
 
 In our community, every single contribution creates an immediate, life-changing ripple effect. The funds gathered through this transparent Sayrab platform will be disbursed directly towards ${formData.purposeOfFunds || 'essential project costs and direct relief'}.
 
-Our verified target goal is PKR ${Number(formData.fundingGoal).toLocaleString()}, which covers all mandatory logistical and verified beneficiary needs without delay. We pledge complete transparency with progress updates, receipts, and photos posted regularly right here on Sayrab.
+Our verified target goal is USD ${Number(formData.fundingGoal).toLocaleString()}, which covers all mandatory logistical and verified beneficiary needs without delay. We pledge complete transparency with progress updates, receipts, and photos posted regularly right here on Sayrab.
 
 Please join hands with us, donate whatever is in your capacity, and share this campaign with your friends and family. Together, we can make an undeniable difference.`;
 
@@ -264,7 +264,7 @@ Please join hands with us, donate whatever is in your capacity, and share this c
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#10182b] uppercase mb-1">
-                Fundraising Goal (PKR) *
+                Fundraising Goal (USD) *
               </label>
               <div className="relative">
                 <input

@@ -103,7 +103,7 @@ export default function StartCampaign() {
     },
     {
       title: 'Target Funding Amount',
-      desc: 'A realistic financial target in Pakistani Rupees (PKR) reflecting the real budgetary requirements.',
+      desc: 'A realistic financial target in US Dollars (USD) reflecting the real budgetary requirements.',
       icon: Coins,
     },
     {

@@ -148,7 +148,7 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
                           ${q.calculation?.totals?.landedUnitUsd || '45.00'} USD/unit
                         </span>
                         <span className="text-[10px] text-[#64748b] block">
-                          PKR {formatCurrency(q.calculation?.totals?.finalTotal || 0)}
+                          {formatCurrency(q.calculation?.totals?.finalTotal || 0)}
                         </span>
                       </div>
                     </div>
@@ -568,7 +568,7 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
                 <div className="flex justify-between text-[#172033] font-bold border-t border-[#e5e9e3] pt-1.5">
                   <span>Total Draft Estimate ({selectedQuote.quantity || 1} units):</span>
                   <span className="font-mono text-[#367c35]">
-                    ${((Number(selectedQuote.calculation?.totals?.landedUnitUsd) || 45) * (selectedQuote.quantity || 1)).toFixed(2)} USD (PKR {formatCurrency(selectedQuote.calculation?.totals?.finalTotal || 0)})
+                    ${((Number(selectedQuote.calculation?.totals?.landedUnitUsd) || 45) * (selectedQuote.quantity || 1)).toFixed(2)} USD ({formatCurrency(selectedQuote.calculation?.totals?.finalTotal || 0)})
                   </span>
                 </div>
               </div>

@@ -270,7 +270,7 @@ export default function Store() {
                   <p className="text-slate-400 text-[11px]">Supporting Clean Water Initiatives</p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[#89ca2e] font-black text-sm">PKR 4,200</span>
+                          <span className="text-[#89ca2e] font-black text-sm">$15.38</span>
                   <p className="text-[10px] text-slate-400">Pre-shrunk cotton</p>
                 </div>
               </div>

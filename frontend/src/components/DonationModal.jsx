@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { formatCurrency, isFundraiserUser } from '../utils/format';
+import { formatCurrency, isFundraiserUser, PKR_PER_USD } from '../utils/format';
 
 const IBAN = 'PK21TMFB0000000098252908';
 
@@ -29,7 +29,7 @@ const PAYMENT_METHODS = [
   { value: 'other_wallet', label: 'Mobile Wallet', icon: Smartphone },
 ];
 
-const PRESET_AMOUNTS = [500, 1000, 2500, 5000, 10000];
+const PRESET_AMOUNTS = [5, 10, 25, 50, 100];
 
 export default function DonationModal({ campaign, referralCode, onClose, onSuccess }) {
   const { user } = useAuth();
@@ -48,7 +48,8 @@ export default function DonationModal({ campaign, referralCode, onClose, onSucce
   const [ibanCopied, setIbanCopied] = useState(false);
   const [paymentSuccessData, setPaymentSuccessData] = useState(null);
 
-  const finalAmount = customAmount ? parseInt(customAmount, 10) || 0 : amount;
+  const finalAmountUsd = customAmount ? Number(customAmount) || 0 : amount;
+  const finalAmount = Math.round(finalAmountUsd * PKR_PER_USD);
 
   const handleCopyIBAN = async () => {
     try {
@@ -168,7 +169,7 @@ export default function DonationModal({ campaign, referralCode, onClose, onSucce
             {/* Step 1: Suggested Amounts */}
             <div className="space-y-2">
               <label className="block text-xs font-black uppercase tracking-wider text-[#10182b]">
-                1. Select Donation Amount (PKR)
+                1. Select Donation Amount (USD)
               </label>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                 {PRESET_AMOUNTS.map((amt) => (
@@ -185,7 +186,7 @@ export default function DonationModal({ campaign, referralCode, onClose, onSucce
                         : 'bg-[#f7f9f5] text-[#172033] border border-[#e5e9e3] hover:border-[#89ca2e]'
                     }`}
                   >
-                    Rs. {amt.toLocaleString()}
+                    {formatCurrency(amt * PKR_PER_USD)}
                   </button>
                 ))}
               </div>
@@ -193,13 +194,13 @@ export default function DonationModal({ campaign, referralCode, onClose, onSucce
               {/* Custom Amount */}
               <div className="relative pt-1">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#64748b]">
-                  Rs.
+                  $
                 </span>
                 <input
                   type="number"
-                  min="50"
-                  step="50"
-                  placeholder="Or enter custom amount in PKR..."
+                  min="1"
+                  step="1"
+                  placeholder="Or enter custom amount in USD..."
                   value={customAmount}
                   onChange={(e) => setCustomAmount(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 bg-[#f7f9f5] border border-[#e5e9e3] rounded-xl text-xs sm:text-sm text-[#10182b] font-bold focus:outline-none focus:ring-2 focus:ring-[#89ca2e]"

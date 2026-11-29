@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, ShoppingBag, Plus, ArrowRight, Trash2, Layers, AlertCircle } from 'lucide-react';
 import api from '../api/client';
+import { PKR_PER_USD } from '../utils/format';
 
 const DOC_TYPES = {
   'Medical Assistance': ['Medical reports', 'Hospital estimates'],
@@ -167,7 +168,7 @@ export default function CreateCampaign() {
       return;
     }
     if (!productForm.price || Number(productForm.price) <= 0) {
-      setProductError('Please enter a valid price in PKR.');
+      setProductError('Please enter a valid price in USD.');
       return;
     }
     if (!productForm.description?.trim()) {
@@ -185,7 +186,7 @@ export default function CreateCampaign() {
     const newProd = {
       name: productForm.name.trim(),
       category: productForm.category,
-      price: Number(productForm.price),
+      price: Math.round(Number(productForm.price) * PKR_PER_USD),
       stock: Number(productForm.stock) || 100,
       description: productForm.description.trim(),
       image: productForm.image?.trim() || fallbackImg,
@@ -235,7 +236,7 @@ export default function CreateCampaign() {
       finalProductList.push({
         name: productForm.name.trim(),
         category: productForm.category,
-        price: Number(productForm.price),
+        price: Math.round(Number(productForm.price) * PKR_PER_USD),
         stock: Number(productForm.stock) || 100,
         description: productForm.description.trim() || `Official charity merchandise for ${form.title}`,
         image: productForm.image?.trim() || fallbackImg,
@@ -253,7 +254,7 @@ export default function CreateCampaign() {
         category: form.category,
         location: form.location,
         shortDescription: form.shortDescription,
-        fundingGoal: Number(form.fundingGoal),
+        fundingGoal: Math.round(Number(form.fundingGoal) * PKR_PER_USD),
         purposeOfFunds: form.purposeOfFunds,
         startDate: form.startDate,
         endDate: form.endDate,
@@ -368,12 +369,12 @@ export default function CreateCampaign() {
 
               <div>
                 <label className="block text-xs font-bold text-[#10182b] uppercase mb-1">
-                  Retail Price (PKR) *
+                  Retail Price (USD) *
                 </label>
                 <input
                   type="number"
                   min="1"
-                  placeholder="Price (PKR) *"
+                  placeholder="Price (USD) *"
                   value={productForm.price}
                   onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                   className="w-full px-4 py-2.5 bg-[#f7f9f5] border border-[#e5e9e3] text-[#10182b] rounded-xl text-xs outline-none focus:ring-2 focus:ring-[#89ca2e]"
@@ -491,12 +492,12 @@ export default function CreateCampaign() {
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#10182b] uppercase mb-1">
-                Funding Goal (PKR) *
+                Funding Goal (USD) *
               </label>
               <input
                 name="fundingGoal"
                 type="number"
-                placeholder="Funding Goal (PKR) *"
+                placeholder="Funding Goal (USD) *"
                 value={form.fundingGoal}
                 onChange={handleChange}
                 required

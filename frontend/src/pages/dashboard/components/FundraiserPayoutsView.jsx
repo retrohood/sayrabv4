@@ -410,7 +410,7 @@ export default function FundraiserPayoutsView({
             {/* Requested Amount */}
             <div>
               <label className="block text-xs font-bold text-[#10182b] uppercase mb-1">
-                Withdrawal Amount (PKR)
+                Withdrawal Amount (USD)
               </label>
               <input
                 type="number"
