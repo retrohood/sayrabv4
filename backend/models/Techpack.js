@@ -9,6 +9,13 @@ const techpackSchema = new mongoose.Schema(
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
     designer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     version: { type: String, default: '1.0' },
+    collectionName: { type: String, trim: true, default: 'Untitled Collection' },
+    category: { type: String, trim: true, default: '' },
+    styleName: { type: String, trim: true, default: '' },
+    sku: { type: String, trim: true, default: '' },
+    barcodes: [{ type: String, trim: true }],
+    description: { type: String, trim: true, default: '' },
+    brandSpec: { type: mongoose.Schema.Types.Mixed, default: {} },
     files: [
       {
         name: { type: String },
