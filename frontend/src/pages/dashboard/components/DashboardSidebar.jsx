@@ -18,7 +18,9 @@ import {
   PlusCircle,
   Wallet,
   Sparkles,
+  Layers,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export default function DashboardSidebar({
   activeTab,
@@ -29,12 +31,14 @@ export default function DashboardSidebar({
   logout,
   cartCount = 0,
 }) {
+  const navigate = useNavigate();
   const fundraiserItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'campaigns', label: 'My Campaigns', icon: Megaphone },
     { id: 'uploads', label: 'My Uploads', icon: UploadCloud },
     { id: 'fundraising', label: 'Fundraising', icon: PlusCircle, badge: 'Create' },
     { id: 'online_store', label: 'Online Store', icon: ShoppingBag, badge: 'Customizer' },
+    { id: 'brand_workspace', label: 'Product Workspace', icon: Layers, to: '/brand-workspace' },
     { id: 'payouts', label: 'Withdrawals', icon: Wallet },
     { section: 'Manufacturing & Orders' },
     { id: 'bulk_quotation_orders', label: 'Bulk & Sample Orders', icon: FileText },
@@ -59,7 +63,12 @@ export default function DashboardSidebar({
 
   const menuItems = isFundraiser ? fundraiserItems : donorItems;
 
-  const handleSelectTab = (tabId) => {
+  const handleSelectTab = (tabId, to) => {
+    if (to) {
+      navigate(to);
+      if (window.innerWidth < 1024) setIsSidebarOpen(false);
+      return;
+    }
     setActiveTab(tabId);
     if (window.innerWidth < 1024) {
       setIsSidebarOpen(false);
@@ -107,7 +116,7 @@ export default function DashboardSidebar({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleSelectTab(item.id)}
+                onClick={() => handleSelectTab(item.id, item.to)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   isTabActive
                     ? 'bg-[#89ca2e]/10 text-[#367c35] border-r-4 border-[#89ca2e] shadow-xs'
