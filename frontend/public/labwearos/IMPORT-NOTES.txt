@@ -1,0 +1,5 @@
+LabwearOS assets imported from the signed-in workspace on 2026-11-30.
+The style catalog images are bundled locally; no expiring storage URLs are used.
+The two tech-pack examples are reference data, not Sayrab orders or live quotes.
+At capture time, the account had 0 user products, 0 quote requests, 0 quote responses, 0 samples, and 0 bulk shipments.
+Only catalog and example materials visible to the account were captured.
