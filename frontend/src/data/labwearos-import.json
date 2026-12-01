@@ -1,0 +1,477 @@
+{
+  "source": {
+    "platform": "LabwearOS",
+    "captureDate": "2026-11-30",
+    "scope": "Signed-in account style catalog and the two example tech packs visible in the account. No customer orders, payments, quotes, shipments, or private production records were present."
+  },
+  "categories": [
+    {
+      "name": "Basic Tops",
+      "count": 16
+    },
+    {
+      "name": "Shirts / Polos",
+      "count": 2
+    },
+    {
+      "name": "Pants",
+      "count": 5
+    },
+    {
+      "name": "Shorts",
+      "count": 1
+    },
+    {
+      "name": "Jackets",
+      "count": 8
+    },
+    {
+      "name": "Activewear",
+      "count": 13
+    },
+    {
+      "name": "Headwear",
+      "count": 4
+    },
+    {
+      "name": "Empty Tech Pack",
+      "count": 1
+    },
+    {
+      "name": "Swimwear",
+      "comingSoon": true
+    },
+    {
+      "name": "Bags",
+      "comingSoon": true
+    }
+  ],
+  "styles": [
+    {
+      "category": "Basic Tops",
+      "name": "T-Shirt Regular",
+      "image": "/labwearos/catalog/t-shirt-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "T-Shirt Raglan",
+      "image": "/labwearos/catalog/t-shirt-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "T-Shirt No Sleeve",
+      "image": "/labwearos/catalog/t-shirt-no-sleeve.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Longsleeve Regular with Cuffs",
+      "image": "/labwearos/catalog/longsleeve-regular-with-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Longsleeve Regular without Cuffs",
+      "image": "/labwearos/catalog/longsleeve-regular-without-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Longsleeve Raglan with Cuffs",
+      "image": "/labwearos/catalog/longsleeve-raglan-with-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Longsleeve Raglan without Cuffs",
+      "image": "/labwearos/catalog/longsleeve-raglan-without-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Crewneck Regular",
+      "image": "/labwearos/catalog/crewneck-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Crewneck Raglan",
+      "image": "/labwearos/catalog/crewneck-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Hoodie Regular",
+      "image": "/labwearos/catalog/hoodie-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Hoodie Raglan",
+      "image": "/labwearos/catalog/hoodie-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Zip-Hoodie Regular",
+      "image": "/labwearos/catalog/zip-hoodie-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Zip-Hoodie Raglan",
+      "image": "/labwearos/catalog/zip-hoodie-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Half Zip Regular",
+      "image": "/labwearos/catalog/half-zip-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Half Zip Raglan",
+      "image": "/labwearos/catalog/half-zip-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Basic Tops",
+      "name": "Tank Top Regular",
+      "image": "/labwearos/catalog/tank-top-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Shirts / Polos",
+      "name": "Button-Down Shirt Short Sleeve",
+      "image": "/labwearos/catalog/button-down-shirt-short-sleeve.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Shirts / Polos",
+      "name": "Button-Down Shirt Long Sleeve",
+      "image": "/labwearos/catalog/button-down-shirt-long-sleeve.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Pants",
+      "name": "Jeans Straight",
+      "image": "/labwearos/catalog/jeans-straight.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Pants",
+      "name": "Chinos Regular",
+      "image": "/labwearos/catalog/chinos-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Pants",
+      "name": "Sweatpants With Cuffs",
+      "image": "/labwearos/catalog/sweatpants-with-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Pants",
+      "name": "Sweatpants Without Cuffs",
+      "image": "/labwearos/catalog/sweatpants-without-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Pants",
+      "name": "Track Pants Regular",
+      "image": "/labwearos/catalog/track-pants-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Shorts",
+      "name": "Sweatshorts Regular",
+      "image": "/labwearos/catalog/sweatshorts-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Workwear Jacket Regular",
+      "image": "/labwearos/catalog/workwear-jacket-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Workwear Jacket Regular with Rib Cuffs",
+      "image": "/labwearos/catalog/workwear-jacket-regular-with-rib-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Workwear Jacket Hooded with Rib Cuffs",
+      "image": "/labwearos/catalog/workwear-jacket-hooded-with-rib-cuffs.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Denim Jacket Regular",
+      "image": "/labwearos/catalog/denim-jacket-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Bomber Jacket Regular",
+      "image": "/labwearos/catalog/bomber-jacket-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Track Jacket Raglan",
+      "image": "/labwearos/catalog/track-jacket-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Track Jacket Regular",
+      "image": "/labwearos/catalog/track-jacket-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Jackets",
+      "name": "Windbreaker Regular",
+      "image": "/labwearos/catalog/windbreaker-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear T-Shirt Regular",
+      "image": "/labwearos/catalog/activewear-t-shirt-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear T-Shirt Raglan",
+      "image": "/labwearos/catalog/activewear-t-shirt-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear Longsleeve Regular",
+      "image": "/labwearos/catalog/activewear-longsleeve-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear Longsleeve Raglan",
+      "image": "/labwearos/catalog/activewear-longsleeve-raglan.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear Tank Top Racing Singlet",
+      "image": "/labwearos/catalog/activewear-tank-top-racing-singlet.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear Shorts With Lining",
+      "image": "/labwearos/catalog/activewear-shorts-with-lining.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Activewear Shorts Without Lining",
+      "image": "/labwearos/catalog/activewear-shorts-without-lining.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Halftights Regular",
+      "image": "/labwearos/catalog/halftights-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Leggings Regular",
+      "image": "/labwearos/catalog/leggings-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Leggings Cargo",
+      "image": "/labwearos/catalog/leggings-cargo.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Short Leggings Regular",
+      "image": "/labwearos/catalog/short-leggings-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Short Leggings Cargo",
+      "image": "/labwearos/catalog/short-leggings-cargo.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Activewear",
+      "name": "Sports Bra Regular",
+      "image": "/labwearos/catalog/sports-bra-regular.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Headwear",
+      "name": "Cap 5-Panel Style 1",
+      "image": "/labwearos/catalog/cap-5-panel-style-1.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Headwear",
+      "name": "Cap 6-Panel",
+      "image": "/labwearos/catalog/cap-6-panel.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Headwear",
+      "name": "Cap Military",
+      "image": "/labwearos/catalog/cap-military.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Headwear",
+      "name": "Cap 5-Panel Style 2",
+      "image": "/labwearos/catalog/cap-5-panel-style-2.png",
+      "source": "LabwearOS signed-in style catalog"
+    },
+    {
+      "category": "Empty Tech Pack",
+      "name": "Empty Tech Pack",
+      "image": "/labwearos/catalog/empty-tech-pack.png",
+      "source": "LabwearOS signed-in style catalog"
+    }
+  ],
+  "exampleProducts": [
+    {
+      "id": "RET-586-P2",
+      "name": "Track Jacket Green",
+      "collection": "Example products",
+      "category": "Track Jacket Raglan",
+      "status": "Complete",
+      "completeness": 94,
+      "sectionsComplete": 8,
+      "sectionsTotal": 9,
+      "fabrics": [
+        "Polyester Woven, 110 GSM, 100% polyester",
+        "Polyester Woven, 176 GSM, 100% polyester",
+        "Polyester Woven, 80 GSM, 100% polyester"
+      ],
+      "trims": [
+        "YKK ITA (all)",
+        "Plastic Zipper, 5mm"
+      ],
+      "measurementFit": "Track Jacket Raglan, Boxy Fit",
+      "washFinishes": [],
+      "construction": [
+        "Standard Stitching",
+        "Raglan",
+        "Welt Pockets",
+        "Double Fold Hem with Elastic Cord & Stopper",
+        "Full Body Lining"
+      ],
+      "constructionItemsNotExposed": 2,
+      "embellishments": [
+        "Logo Back (copy)"
+      ],
+      "labels": [
+        "Care Label – Polyester 33 (copy)",
+        "Size Tag – Size Tag 15 (copy)"
+      ],
+      "packaging": [],
+      "pricingExample": {
+        "origin": "China",
+        "minimumOrderQuantity": 100,
+        "unitPriceRangeUsd": [
+          28.99,
+          32.06
+        ],
+        "samplePriceUsd": 361.58,
+        "sampleLeadTime": "4-6 weeks",
+        "productionLeadTime": "6-12 weeks",
+        "leadTimeConfidence": "High",
+        "note": "Account example estimate only; not a live Sayrab quote."
+      },
+      "images": {
+        "front": "/labwearos/examples/track-jacket-green/front.png",
+        "back": "/labwearos/examples/track-jacket-green/back.png",
+        "fabric-polyester-woven-110gsm": "/labwearos/examples/track-jacket-green/fabric-polyester-woven-110gsm.png",
+        "fabric-polyester-woven-176gsm": "/labwearos/examples/track-jacket-green/fabric-polyester-woven-176gsm.png",
+        "fabric-polyester-woven-80gsm": "/labwearos/examples/track-jacket-green/fabric-polyester-woven-80gsm.png",
+        "trim-ykk-ita": "/labwearos/examples/track-jacket-green/trim-ykk-ita.jpg",
+        "trim-plastic-zipper-5mm": "/labwearos/examples/track-jacket-green/trim-plastic-zipper-5mm.png",
+        "logo-back": "/labwearos/examples/track-jacket-green/logo-back.svg",
+        "care-label": "/labwearos/examples/track-jacket-green/care-label.png",
+        "size-tag": "/labwearos/examples/track-jacket-green/size-tag.png"
+      }
+    },
+    {
+      "id": "RET-586-P1",
+      "name": "Green 5-Panel Cap",
+      "collection": "Example products",
+      "category": "Cap 5-Panel Style 1",
+      "status": "Complete",
+      "completeness": 94,
+      "sectionsComplete": 8,
+      "sectionsTotal": 9,
+      "fabrics": [
+        "Twill, 200 GSM, 100% cotton"
+      ],
+      "trims": [
+        "Metal Buckle V1"
+      ],
+      "measurementFit": "5-Panel, Standard Fit",
+      "washFinishes": [],
+      "construction": [
+        "Unstructured Front",
+        "Metal Buckle V1",
+        "Standard Construction 5 Panel"
+      ],
+      "embellishments": [
+        "LWS Logo"
+      ],
+      "labels": [
+        "Care Label – Polyester 37"
+      ],
+      "packaging": [],
+      "pricingExample": {
+        "origin": "China",
+        "minimumOrderQuantity": 300,
+        "unitPriceRangeUsd": [
+          5.14,
+          5.76
+        ],
+        "samplePriceUsd": 197.23,
+        "sampleLeadTime": "4-6 weeks",
+        "productionLeadTime": "6-12 weeks",
+        "leadTimeConfidence": "High",
+        "note": "Account example estimate only; not a live Sayrab quote."
+      },
+      "images": {
+        "front": "/labwearos/examples/green-5-panel-cap/front.png",
+        "back": "/labwearos/examples/green-5-panel-cap/back.png",
+        "fabric-twill-200gsm": "/labwearos/examples/green-5-panel-cap/fabric-twill-200gsm.png",
+        "trim-metal-buckle-v1": "/labwearos/examples/green-5-panel-cap/trim-metal-buckle-v1.png",
+        "lws-logo": "/labwearos/examples/green-5-panel-cap/lws-logo.svg",
+        "care-label": "/labwearos/examples/green-5-panel-cap/care-label.png"
+      }
+    }
+  ],
+  "workspaceState": {
+    "ownCollectionCount": 0,
+    "exampleProductsCount": 2,
+    "quotesRequested": 0,
+    "quotesReceived": 0,
+    "samplesInProgress": 0,
+    "samplesShipped": 0,
+    "bulkOrdersInProgress": 0,
+    "bulkOrdersShipped": 0,
+    "note": "Counts reflect the signed-in account state at capture time."
+  }
+}

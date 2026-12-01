@@ -1,0 +1,27 @@
+{
+  "source": "Visible LabwearOS Library template index, captured 2026-12-01",
+  "categories": [
+    {
+      "name": "Fits",
+      "groups": [
+        ["Activewear", 16], ["Zip Hoodie", 2], ["Sweatpants", 4], ["Track Pants", 2], ["Cap", 3],
+        ["Track Jacket", 2], ["Long Sleeve", 3], ["Jackets", 4], ["T-shirt", 6], ["Button-down Shirts", 1],
+        ["Jeans", 1], ["Chinos", 1], ["Shell Jacket / Windbreaker", 1], ["Tank Top", 2], ["Hoodie", 1], ["Crewneck", 1]
+      ]
+    },
+    {
+      "name": "Fabrics",
+      "groups": [["Performance Fabrics",10],["Polyester Woven",9],["Fleece",4],["French Terry",3],["Jersey",9],["Waffle Knit",2],["RIB",13],["Canvas",2],["Twill",2],["Denim",2],["Oxford/Poplin",4],["Pique",1]]
+    },
+    {
+      "name": "Trims",
+      "groups": [["Zippers",7],["Drawcords",3],["Buttons / Eyelets / Rivets",8],["Pullers",5],["Cord Stoppers",4],["Cap Closings",8],["Elastics",1]]
+    },
+    {"name":"Labels","groups":[["Default",0]]},
+    {"name":"Packaging","groups":[["Polybags",2]]},
+    {
+      "name": "Construction",
+      "groups": [["Track Jacket Stitching",2],["Track Pants Stitching",2],["Windbreaker Stitching",1],["T-Shirt Stitching",8],["Performance Shorts Stitching",3],["Long Sleeve Stitching",8],["Cap Closings",8],["Sweatpants Stitching",3],["Jacket Pockets",10],["Workwear Jacket Stitching",3],["Jacket Lining",6],["Denim Jacket Stitching",1],["Cap Construction",4],["Sports Bra Construction",3],["Half Zip Stitching",4],["Zip-Hoodie Stitching",4],["Crewneck Stitching",4],["Hoodie Stitching",4],["Jacket Cuffs",5],["Polo Stitching",2],["Performance T-Shirt Stitching",3],["Performance Long Sleeve Stitching",3],["Collar Construction",3],["Side slits",2],["Chino Pants Stitching",1],["Jeans Stitching",1],["Shirt Stitching",5],["Elastic Adjustments",4],["Zip Construction",4],["Hood Construction",3],["Tank Top Stitching",1],["Racing Singlet Stitching",1],["Cap Front Panel Structure",2],["Polo Construction",0],["Bomber Jacket Stitching",1],["Half Tights Stitching",1],["Short Leggings Stitching",2],["Leggings Stitching",2]]
+    }
+  ]
+}
