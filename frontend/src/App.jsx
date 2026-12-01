@@ -19,6 +19,7 @@ import Dashboard from './pages/Dashboard';
 import AdminPortal from './pages/admin/AdminPortal';
 import ManufacturerPortal from './pages/manufacturer/ManufacturerPortal';
 import InstantQuotation from './pages/InstantQuotation';
+import BrandWorkspace from './pages/BrandWorkspace';
 
 export default function App() {
   return (
@@ -49,6 +50,14 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/instant-quotation" element={<InstantQuotation />} />
             <Route path="/quotation" element={<InstantQuotation />} />
+            <Route
+              path="/brand-workspace/*"
+              element={
+                <ProtectedRoute roles={['manager', 'fundraiser']}>
+                  <BrandWorkspace />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/dashboard/*"
               element={
