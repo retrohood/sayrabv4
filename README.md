@@ -21,12 +21,29 @@ A MERN stack platform for verified fundraising campaigns, donations, referral sh
 - Donation system with simulated payment methods ready for gateway integration
 - Referral/affiliate tracking for logged-in users
 - Merchandise store with categories, search, and cart-ready UI
+- Brand product workspace with a 50-style garment catalog, saved tech-pack drafts, imported example specifications, and a reference-image library
+- Procurement workspace backed by Sayrab's existing quotation, account, upload, and order APIs
 - Manager dashboard route at `/dashboard`
 - Reviews page and About Us page
 
 ## Roadmap
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the planned customer app, campaign manager dashboard, backend APIs, database collections, AI design flow, Stripe payment flow, analytics, payouts, admin module, and manufacturing module.
+
+The signed-in LabwearOS catalog and its two example tech packs are bundled under `frontend/public/labwearos/`. Imported account examples are labeled as references and are not Sayrab orders or live quotations. The capture scope and account state are recorded in `frontend/src/data/labwearos-import.json` and `frontend/public/labwearos/IMPORT-NOTES.txt`.
+
+### Capturing the LabwearOS library
+
+The current workspace includes 61 captured fabric entries, 36 trims, 139 construction options, two packaging options, and the source category index. The product builder shows source IDs, family groups, explicit source-label usage, and matches found in the two captured example tech packs. It leaves compatibility unassigned where the source did not state a relationship.
+
+To refresh the catalog from a signed-in LabwearOS account, install the Playwright browser once and run the read-only exporter:
+
+```bash
+npm run labwearos:install-browser
+npm run labwearos:export
+```
+
+The opened browser uses a separate local profile; sign in there if needed. The exporter writes the full capture to `frontend/src/data/labwearos-full-library.json` and refreshes the catalog data consumed by the workspace. Add `-- --download-images` to save visible source images under `frontend/public/labwearos/library/`; signed image links can expire, so run that option while the library is signed in and available.
 
 ## Extensible Modules
 

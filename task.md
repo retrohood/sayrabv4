@@ -28,3 +28,7 @@
   - [x] Fundraising section (campaign form, AI generation simulation, Save as Draft/Submit actions)
   - [x] Online Store section (add product, mockup visual customizer, list management)
   - [x] Account Settings section (profile info, password security, notification preferences)
+- [x] Brand product workspace foundation
+  - [x] Import local garment catalog templates and visible sample tech-pack assets
+  - [x] Add authenticated tech-pack draft create/list/update APIs
+  - [x] Add product studio, example library, upload library, procurement, and quotation-chat views
