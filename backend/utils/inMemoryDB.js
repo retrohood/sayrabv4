@@ -251,6 +251,7 @@ export const mockProducts = [
 export const mockStores = [];
 export const mockWithdrawals = [];
 export const mockUploads = [];
+export const mockTechpacks = [];
 export const mockDonations = [];
 export const mockQuotations = [];
 
@@ -532,7 +533,7 @@ export const inMemoryDB = {
   },
   uploads: {
     find: (filter = {}) => {
-      return [...mockUploads];
+      return mockUploads.filter((item) => !filter.owner || String(item.owner) === String(filter.owner));
     },
     create: (data) => {
       const newUpload = {
@@ -551,6 +552,21 @@ export const inMemoryDB = {
       }
       return false;
     }
+  },
+  techpacks: {
+    find: (filter = {}) => mockTechpacks.filter((item) => !filter.designer || String(item.designer) === String(filter.designer)),
+    findOne: (lookup = {}) => mockTechpacks.find((item) => String(item._id) === String(lookup._id || lookup.id)) || null,
+    create: (data) => {
+      const item = { _id: 'techpack_' + Math.random().toString(36).slice(2, 11), status: 'draft', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...data };
+      mockTechpacks.unshift(item);
+      return item;
+    },
+    update: (id, updates) => {
+      const index = mockTechpacks.findIndex((item) => String(item._id) === String(id));
+      if (index === -1) return null;
+      mockTechpacks[index] = { ...mockTechpacks[index], ...updates, updatedAt: new Date().toISOString() };
+      return mockTechpacks[index];
+    },
   },
   withdrawals: {
     find: (filter = {}) => {

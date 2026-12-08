@@ -4,6 +4,7 @@ import {
   analyzeStep2,
   getGeminiMarketQuote,
   lookupRate,
+  previewQuotation,
   calculateDualQuotation,
   analyzeTechPack,
   approveQuotation,
@@ -34,6 +35,7 @@ router.post('/analyze-step1', optionalAuth, analyzeStep1);
 router.post('/analyze-step2', optionalAuth, analyzeStep2);
 router.post('/gemini-market-quote', optionalAuth, getGeminiMarketQuote);
 router.post('/lookup-rate', optionalAuth, lookupRate);
+router.post('/preview', optionalAuth, previewQuotation);
 router.post('/calculate-dual', optionalAuth, calculateDualQuotation);
 
 // Authenticated Endpoints for Fundraisers, Manufacturers & Admins

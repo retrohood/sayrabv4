@@ -12,7 +12,8 @@ export default function Layout({ children }) {
   const isStandalonePortal =
     location.pathname.startsWith('/dashboard') ||
     location.pathname.startsWith('/admin') ||
-    location.pathname.startsWith('/manufacturer');
+    location.pathname.startsWith('/manufacturer') ||
+    location.pathname.startsWith('/brand-workspace');
 
   // Dedicated Manufacturer Account Guard:
   // Manufacturer accounts cannot access home page, campaigns, store, or other buyer/fundraiser pages.

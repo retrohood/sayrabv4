@@ -28,6 +28,8 @@ A MERN stack platform for verified fundraising campaigns, donations, referral sh
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the planned customer app, campaign manager dashboard, backend APIs, database collections, AI design flow, Stripe payment flow, analytics, payouts, admin module, and manufacturing module.
 
+Design Studio is available at `/ai-mockup-generator`. See [Cloudinary and MongoDB catalog deployment](docs/cloudinary-catalog-deployment.md) for the catalog build inputs and image delivery setup.
+
 ## Extensible Modules
 
 - **Admin** - `/api/admin/*` placeholder route exists for verification, emergency campaigns, and moderation

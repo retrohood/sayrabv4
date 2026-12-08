@@ -1,3 +1,4 @@
+import { CatalogImage } from '../../../components/CatalogMedia';
 import { useState, useEffect } from 'react';
 import {
   FileText,
@@ -262,7 +263,7 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
                 {/* Mockups & Details Grid */}
                 <div className="grid grid-cols-3 gap-3 my-4">
                   {tp.previewImages?.map((img, i) => (
-                    <img
+                    <CatalogImage
                       key={i}
                       src={img}
                       alt="Techpack Mockup"
@@ -471,7 +472,7 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
               <div className="bg-[#f7f9f5] p-4 rounded-2xl border border-[#e5e9e3] text-center">
                 <span className="text-[10px] text-[#64748b] uppercase font-bold block mb-2">Attached Tech Pack Drawing</span>
                 {selectedQuote.techPackImage ? (
-                  <img
+                  <CatalogImage
                     src={selectedQuote.techPackImage}
                     alt="Attached Tech Pack"
                     className="max-h-56 mx-auto object-contain rounded-xl"

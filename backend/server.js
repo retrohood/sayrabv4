@@ -29,6 +29,9 @@ import manufacturingRoutes from './routes/manufacturingRoutes.js';
 import manufacturerRoutes from './routes/manufacturerRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import quotationRoutes from './routes/quotationRoutes.js';
+import techpackRoutes from './routes/techpackRoutes.js';
+import mockupStudioRoutes from './routes/mockupStudioRoutes.js';
+import catalogMediaRoutes from './routes/catalogMediaRoutes.js';
 import { CAMPAIGN_CATEGORIES, PRODUCT_CATEGORIES, SORT_OPTIONS } from './constants/index.js';
 
 dotenv.config({ path: fileURLToPath(new URL('.env', import.meta.url)), override: true });
@@ -72,6 +75,9 @@ app.use('/api/payouts', payoutRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/manufacturing', manufacturingRoutes);
 app.use('/api/quotations', quotationRoutes);
+app.use('/api/techpacks', techpackRoutes);
+app.use('/api/mockup-studio', mockupStudioRoutes);
+app.use('/api/catalog-media', catalogMediaRoutes);
 app.use('/webhook', webhookRoutes);
 
 app.use((err, req, res, next) => {

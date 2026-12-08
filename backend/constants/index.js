@@ -87,6 +87,7 @@ export const PAYOUT_STATUS = {
 };
 
 export const TECHPACK_STATUS = {
+  DRAFT: 'draft',
   PENDING_REVIEW: 'pending_review',
   APPROVED: 'approved',
   REJECTED: 'rejected',
