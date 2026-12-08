@@ -21,8 +21,6 @@ import {
   Cpu,
   Layers,
   Factory,
-  Palette,
-  CheckCircle2,
   Scissors,
   FileCheck2,
   Truck,
@@ -192,9 +190,8 @@ export default function Home() {
     <div className="space-y-16 pb-20 bg-[#f7f9f5]">
       {/* 1. HERO SECTION (Apparel Technology & Purpose-Driven Commerce) */}
       <section className="relative bg-gradient-to-b from-[#89ca2e]/12 via-[#f7f9f5] to-[#f7f9f5] pt-14 pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#e5e9e3]">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
-          {/* Left Column: Headline, Description, and 3 CTAs */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+        <div className="max-w-4xl mx-auto">
+          <div className="space-y-6 text-center">
             <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#89ca2e]/25 text-[#367c35] text-[10px] sm:text-xs font-black uppercase tracking-wider border border-[#89ca2e]/40 shadow-2xs max-w-full">
               <Sparkles size={14} className="text-[#367c35] shrink-0" />
               <span className="truncate sm:whitespace-normal">APPAREL TECHNOLOGY • INTELLIGENT DESIGN • PURPOSE-DRIVEN COMMERCE</span>
@@ -207,22 +204,12 @@ export default function Home() {
               </span>
             </h1>
 
-            <p className="text-sm sm:text-lg text-[#64748b] max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
+            <p className="text-sm sm:text-lg text-[#64748b] max-w-2xl mx-auto leading-relaxed font-normal">
               Sayrab is building an intelligent garment design and manufacturing platform powered by agentic AI,
               domain-specific datasets, and real-world manufacturing intelligence.
             </p>
 
-            {/* Three CTA Buttons with Strict Hierarchy */}
-            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-3.5 pt-2">
-              {/* Primary CTA */}
-              <button
-                onClick={() => document.getElementById('ai-studio')?.scrollIntoView({ behavior: 'smooth' })}
-                className="w-full sm:w-auto justify-center px-6 py-3.5 bg-[#89ca2e] hover:bg-[#7bb926] text-[#10182b] font-black text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center gap-2 cursor-pointer active:scale-98"
-              >
-                Explore AI Studio <ArrowRight size={16} />
-              </button>
-
-              {/* Secondary CTA */}
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3.5 pt-2">
               <Link
                 to="/instant-quotation"
                 className="w-full sm:w-auto justify-center px-6 py-3.5 bg-[#10182b] hover:bg-[#172033] text-white font-black text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center gap-2 active:scale-98"
@@ -230,7 +217,6 @@ export default function Home() {
                 Get Instant Quotation <ArrowUpRight size={16} className="text-[#89ca2e]" />
               </Link>
 
-              {/* Tertiary CTA */}
               <Link
                 to="/instant-quotation"
                 className="w-full sm:w-auto justify-center px-6 py-3.5 bg-white hover:bg-slate-50 border-2 border-[#89ca2e] text-[#10182b] font-black text-sm rounded-xl transition-all shadow-xs flex items-center gap-2 active:scale-98"
@@ -238,69 +224,6 @@ export default function Home() {
                 <ShoppingBag size={16} className="text-[#367c35]" />
                 Open Quotation Engine
               </Link>
-            </div>
-          </div>
-
-          {/* Right Column: High-Quality Apparel-Design & Manufacturing Visual */}
-          <div className="lg:col-span-5 relative flex justify-center">
-            <div className="relative w-full max-w-lg bg-white rounded-3xl border border-[#e5e9e3] shadow-2xl p-5 overflow-hidden">
-              {/* Top Tech Pack Header Bar */}
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#e5e9e3] text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[#89ca2e] animate-pulse" />
-                  <span className="font-extrabold text-[#10182b] tracking-wide">Sayrab AI Studio</span>
-                </div>
-                <span className="px-2 py-0.5 rounded-md bg-[#89ca2e]/20 text-[#367c35] text-[10px] font-black uppercase">
-                  Concept Preview
-                </span>
-              </div>
-
-              {/* Garment Mockup & Tech CAD Overlay */}
-              <div className="relative aspect-4/3 rounded-2xl overflow-hidden bg-gradient-to-br from-[#10182b] via-[#172033] to-[#10182b] p-4 flex items-center justify-center group">
-                {/* Background CAD grid */}
-                <div
-                  className="absolute inset-0 opacity-15 pointer-events-none"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(#89ca2e 1px, transparent 1px), radial-gradient(#89ca2e 1px, #10182b 1px)',
-                    backgroundSize: '24px 24px',
-                  }}
-                />
-
-                {/* Garment Mockup Image */}
-                <img
-                  src="https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=700&q=80"
-                  alt="AI-assisted garment design workspace"
-                  className="w-full h-full object-cover rounded-xl shadow-lg brightness-95 contrast-105 group-hover:scale-102 transition-transform duration-500"
-                />
-
-                {/* Floating Technical Badges */}
-                <div className="absolute top-3 left-3 bg-[#10182b]/90 backdrop-blur-md border border-[#89ca2e]/40 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white shadow-md flex items-center gap-1.5">
-                  <Cpu size={12} className="text-[#89ca2e]" />
-                  <span>Region-Based Editing</span>
-                </div>
-
-                <div className="absolute bottom-3 right-3 bg-[#10182b]/90 backdrop-blur-md border border-white/20 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white shadow-md flex items-center gap-1.5">
-                  <Factory size={12} className="text-[#89ca2e]" />
-                  <span>Manufacturing Intelligence</span>
-                </div>
-              </div>
-
-              {/* Spec Attributes Strip */}
-              <div className="pt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
-                <div className="p-2 rounded-xl bg-[#f7f9f5] border border-[#e5e9e3]">
-                  <span className="block text-[10px] text-[#64748b] font-medium">Fabric Density</span>
-                  <span className="font-extrabold text-[#10182b]">Component Aware</span>
-                </div>
-                <div className="p-2 rounded-xl bg-[#f7f9f5] border border-[#e5e9e3]">
-                  <span className="block text-[10px] text-[#64748b] font-medium">Customization</span>
-                  <span className="font-extrabold text-[#10182b]">Selective Editing</span>
-                </div>
-                <div className="p-2 rounded-xl bg-[#f7f9f5] border border-[#e5e9e3]">
-                  <span className="block text-[10px] text-[#64748b] font-medium">Revenue Split</span>
-                  <span className="font-extrabold text-[#367c35]">Production Ready</span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -351,52 +274,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3. AI TECHNOLOGY, DATA ADVANTAGE, AND QUOTATION ENGINE */}
-      <section id="ai-studio" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="grid lg:grid-cols-2 gap-6 items-stretch">
-          <div className="bg-[#10182b] rounded-3xl p-7 sm:p-10 text-white shadow-xl overflow-hidden relative">
-            <div className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-[#89ca2e]/20 blur-3xl" />
-            <div className="relative space-y-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#89ca2e]/20 text-[#b4df76] text-[10px] font-black uppercase tracking-wider">
-                <Cpu size={14} /> Proprietary AI technology
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight">Beyond image generation. Intelligent garment editing.</h2>
-              <p className="text-sm text-slate-300 leading-relaxed">
-                Sayrab is developing an agentic architecture for selective, region-based garment editing. It is designed
-                to understand individual components, follow complex instructions, and preserve untouched regions.
-              </p>
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                {['Qwen 27B-based development', 'Region-based editing', 'Agentic planning', 'AI verification'].map((item) => (
-                  <div key={item} className="flex items-center gap-2 text-xs font-bold text-slate-200">
-                    <CheckCircle2 size={15} className="text-[#89ca2e] shrink-0" /> {item}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl border border-[#e5e9e3] p-5 sm:p-7 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-[10px] uppercase tracking-wider font-black text-[#367c35]">Visual concept</p>
-                <h3 className="text-xl font-black text-[#10182b]">Selective editing workflow</h3>
-              </div>
-              <Palette size={22} className="text-[#367c35]" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <figure>
-                <img src="https://images.openai.com/static-rsc-4/toUBZxVBSnMmq1rIIgwaagtcUQAmpm_I6DOvI5Eh20vKVD-c7jZczW8MJqorqduvkqeRmybBPkc_gFM7JNeBdifxclywnhwncuns9pVkSLOTgupvd_ukjOyv34vkxenpgqROvV1HYcqnqQ2XzFXTvm9IttTdN2yJXPY6KG00ucA?purpose=inline" alt="Original varsity jacket concept" className="aspect-[4/3] w-full object-cover rounded-2xl" />
-                <figcaption className="text-[10px] font-bold text-[#64748b] mt-2">Original garment</figcaption>
-              </figure>
-              <figure>
-                <img src="https://images.openai.com/static-rsc-4/V0RdTQbib9iVBihB-4z0R4FuVlock7Sey_eRRqObdIYtupkgkWADEqj0WQCToWMxClFpjjpMQeftqm-iU8Zen1IOF6xCaCJPmL3waKfpsfH2ac03K_ttC5q-CdGGkONqw3mWRH_nTh2e4GUTS2zV63fbl5rOCKn8Un0ySFkdGOs?purpose=inline" alt="Region-based garment editing concept" className="aspect-[4/3] w-full object-cover rounded-2xl" />
-                <figcaption className="text-[10px] font-bold text-[#64748b] mt-2">Selective component edit</figcaption>
-              </figure>
-            </div>
-            <p className="text-[10px] text-[#94a3b8] mt-4">Illustrative workflow concept; not an actual Sayrab model output.</p>
-          </div>
-        </div>
-
+      {/* Manufacturing and quotation information */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="bg-white rounded-3xl border border-[#e5e9e3] p-7 sm:p-10 shadow-sm">
           <div className="max-w-2xl mb-7">
             <p className="text-[10px] uppercase tracking-wider font-black text-[#367c35]">Our data advantage</p>

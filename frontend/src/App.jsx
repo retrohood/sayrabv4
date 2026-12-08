@@ -20,9 +20,7 @@ import Dashboard from './pages/Dashboard';
 import AdminPortal from './pages/admin/AdminPortal';
 import ManufacturerPortal from './pages/manufacturer/ManufacturerPortal';
 import InstantQuotation from './pages/InstantQuotation';
-import BrandWorkspace from './pages/BrandWorkspace';
 
-const AiMockupGenerator = lazy(() => import('./pages/AiMockupGenerator'));
 const SharedDesign = lazy(() => import('./pages/SharedDesign'));
 
 export default function App() {
@@ -54,16 +52,9 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/instant-quotation" element={<InstantQuotation />} />
             <Route path="/quotation" element={<InstantQuotation />} />
-            <Route path="/ai-mockup-generator" element={<Suspense fallback={<div className="p-12 text-center text-sm text-[#64748b]">Opening the design studio…</div>}><AiMockupGenerator /></Suspense>} />
+            <Route path="/ai-mockup-generator" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/design-preview/:token" element={<Suspense fallback={<div className="p-12 text-center text-sm text-[#64748b]">Opening the shared design…</div>}><SharedDesign /></Suspense>} />
-            <Route
-              path="/brand-workspace/*"
-              element={
-                <ProtectedRoute roles={['manager', 'fundraiser']}>
-                  <BrandWorkspace />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/brand-workspace/*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route
               path="/dashboard/*"
               element={

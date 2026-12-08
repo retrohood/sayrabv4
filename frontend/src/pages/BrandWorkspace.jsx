@@ -1,11 +1,12 @@
 import { CatalogImage, CatalogStatus } from '../components/CatalogMedia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useMatch, useNavigate } from 'react-router-dom';
+import { Link, matchPath, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ChevronLeft, Copy, DollarSign, FileText,
-  LayoutDashboard, Layers, Library, MessageSquare, Package,
-  Plus, RotateCcw, Search, Settings, Shirt, Sparkles, Truck, Upload, X,
+  ArrowRight, Copy, DollarSign, FileText,
+  MessageSquare, Package,
+  Plus, RotateCcw, Search, Shirt, Sparkles, Truck, Upload, X,
 } from 'lucide-react';
+import { instantQuotationPath } from '../utils/brandWorkspaceRoutes.mjs';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import QuotationChatModal from '../components/QuotationChatModal';
@@ -16,15 +17,6 @@ import WorkspaceProductReadiness from '../components/WorkspaceProductReadiness';
 import { getWorkflow, newWorkflow, productImage, productWorkspacePath, standardSizes, withWorkflow } from '../utils/productWorkflow.mjs';
 import { useCatalogMetadata } from '../utils/catalogMetadata';
 import { buildMaterialPickers, buildWorkspaceLibrary, styleKey, workspaceLibraryPath } from '../utils/workspaceLibrary.mjs';
-
-const navItems = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'products', label: 'Products', icon: Shirt },
-  { id: 'library', label: 'Library', icon: Library },
-  { id: 'procurement', label: 'Procurement', icon: Truck },
-  { id: 'messages', label: 'Messages', icon: MessageSquare },
-  { id: 'settings', label: 'Settings', icon: Settings },
-];
 
 const blankSpec = () => ({
   fabrics: [], trims: [], measurementFit: '', construction: [], washFinishes: [],
@@ -116,18 +108,18 @@ function EmptyState({ icon: Icon = Package, title, description, action }) {
   );
 }
 
-export default function BrandWorkspace() {
+export default function BrandWorkspace({ route }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { metadata, status: catalogStatus } = useCatalogMetadata();
   const { styles, exampleProducts: examples } = metadata.catalog;
   const { workspaceLibrary, materialPickers, productCatalog } = useMemo(() => buildProductCatalog(metadata), [metadata]);
-  const libraryRoute = useMatch(`${workspaceLibraryPath}/:assetId?`);
-  const productRoute = useMatch(`${productWorkspacePath}/:draftId?`);
+  const libraryRoute = matchPath(`${workspaceLibraryPath}/:assetId?`, route.path);
+  const productRoute = matchPath(`${productWorkspacePath}/:draftId?`, route.path);
   const productPage = productRoute?.params.draftId;
   const draftId = productPage === 'new' ? '' : productPage || '';
-  const [selectedArea, setSelectedArea] = useState('overview');
-  const activeArea = libraryRoute ? 'library' : productRoute ? 'products' : selectedArea;
+  const activeArea = route.section;
+  const showWorkspaceHeader = activeArea !== 'products' && activeArea !== 'library';
   const [productTab, setProductTab] = useState('my');
   const [procurementTab, setProcurementTab] = useState('quotes');
   const [products, setProducts] = useState([]);
@@ -135,11 +127,14 @@ export default function BrandWorkspace() {
   const [orders, setOrders] = useState([]);
   const [addresses, setAddresses] = useState([]);
   const [uploads, setUploads] = useState([]);
+  const [uploadsLoading, setUploadsLoading] = useState(true);
+  const [uploadLoadFailed, setUploadLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState(null);
   const [editingId, setEditingId] = useState('');
+  const [lastDraftId, setLastDraftId] = useState('');
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
   const [creationKey, setCreationKey] = useState('');
@@ -147,32 +142,26 @@ export default function BrandWorkspace() {
   const [chatQuotation, setChatQuotation] = useState(null);
   const [uploading, setUploading] = useState(false);
 
-  function setActiveArea(area) {
-    if (area === 'library') {
-      if (activeProduct && draftId && editingId !== draftId) {
-        setEditor(activeProduct);
-        setEditingId(draftId);
-      }
-      if (!libraryRoute || libraryRoute.params.assetId) navigate(workspaceLibraryPath);
-      return;
-    }
-    setSelectedArea(area);
-    if (area === 'products') {
-      setProductTab('my');
-      navigate(productWorkspacePath);
-    } else if (libraryRoute || productRoute) navigate('/brand-workspace');
-  }
+  if (productPage && draftId !== lastDraftId) setLastDraftId(draftId);
 
-  const refreshWorkspace = useCallback(async () => {
-    const requestOptions = { timeout: 10000 };
+  const refreshWorkspace = useCallback(async (signal) => {
+    const requestOptions = { timeout: 10000, signal };
+    api.get('/uploads', { timeout: 45000, signal })
+      .then(({ data }) => {
+        setUploads(Array.isArray(data) ? data : []);
+        setUploadLoadFailed(!Array.isArray(data));
+      })
+      .catch(() => { if (!signal?.aborted) setUploadLoadFailed(true); })
+      .finally(() => { if (!signal?.aborted) setUploadsLoading(false); });
+
     try {
-      const [productResult, quoteResult, orderResult, addressResult, uploadResult] = await Promise.allSettled([
+      const [productResult, quoteResult, orderResult, addressResult] = await Promise.allSettled([
         api.get('/techpacks/my', requestOptions),
         api.get('/quotations/my', requestOptions),
         api.get('/orders/my', requestOptions),
         api.get('/users/addresses', requestOptions),
-        api.get('/uploads', requestOptions),
       ]);
+      if (signal?.aborted) return;
       if (productResult.status === 'fulfilled') {
         setProducts(Array.isArray(productResult.value.data) ? productResult.value.data : []);
         setLoadError('');
@@ -180,26 +169,18 @@ export default function BrandWorkspace() {
       if (quoteResult.status === 'fulfilled') setQuotes(Array.isArray(quoteResult.value.data) ? quoteResult.value.data : []);
       if (orderResult.status === 'fulfilled') setOrders(Array.isArray(orderResult.value.data) ? orderResult.value.data : []);
       if (addressResult.status === 'fulfilled') setAddresses(Array.isArray(addressResult.value.data?.addresses) ? addressResult.value.data.addresses : []);
-      if (uploadResult.status === 'fulfilled') setUploads(Array.isArray(uploadResult.value.data) ? uploadResult.value.data : []);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { refreshWorkspace(); }, [refreshWorkspace]);
-
-  const sampleAssets = useMemo(() => examples.flatMap((product) =>
-    Object.entries(product.images).map(([name, url]) => ({ name: name.replaceAll('-', ' '), url, group: product.name }))
-  ), [examples]);
-  const ownedAssets = useMemo(() => uploads.map((upload) => ({ name: upload.name, url: upload.url, group: 'Your uploads', id: upload._id })), [uploads]);
-  const libraryAssets = useMemo(() => [
-    ...styles.map((style) => ({ name: style.name, url: style.image, group: style.category })),
-    ...sampleAssets,
-    ...ownedAssets,
-  ], [ownedAssets, sampleAssets, styles]);
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshWorkspace(controller.signal);
+    return () => controller.abort();
+  }, [refreshWorkspace]);
 
   function showProducts(tab = 'my') {
-    setSelectedArea('products');
     setProductTab(tab);
     navigate(tab === 'catalog' ? `${productWorkspacePath}/new` : productWorkspacePath);
   }
@@ -228,7 +209,6 @@ export default function BrandWorkspace() {
       materials: [...spec.fabrics],
       brandSpec: { ...spec, workflow: { ...newWorkflow(front, back), materialStyle: styleKey(style?.name || 'Empty Tech Pack') } },
     });
-    setSelectedArea('products');
     navigate(`${productWorkspacePath}/new`);
     setProductTab('builder');
     setNotice('');
@@ -238,6 +218,8 @@ export default function BrandWorkspace() {
   const activeProduct = draftId
     ? editingId === draftId ? editor : loadedDraft && editableProduct(loadedDraft)
     : productPage === 'new' && productTab === 'builder' && !editingId ? editor : null;
+  const openLibraryDraftId = lastDraftId || editingId;
+  const openLibraryDraft = openLibraryDraftId === editingId ? editor : products.find((product) => product._id === openLibraryDraftId);
 
   const saveProduct = async (product) => {
     if (!product?.title.trim() || !product?.styleName.trim()) {
@@ -330,153 +312,69 @@ export default function BrandWorkspace() {
     }
   };
 
-  const useAssetInDraft = (asset) => {
-    if (!editor) return;
-    const ref = asset.id ? { uploadId: asset.id, name: asset.name } : { src: asset.url, name: asset.name };
-    setEditor((current) => withWorkflow(current, { extraVisuals: [...toList(getWorkflow(current).extraVisuals), ref] }));
-    setSelectedArea('products');
+  const useAssetInDraft = (upload) => {
+    if (!openLibraryDraft) return;
+    const ref = { uploadId: upload._id, name: upload.name };
+    const draft = openLibraryDraftId === editingId ? openLibraryDraft : editableProduct(openLibraryDraft);
+    setEditor(withWorkflow(draft, { extraVisuals: [...toList(getWorkflow(draft).extraVisuals), ref] }));
+    setEditingId(openLibraryDraftId);
     setProductTab('builder');
-    navigate(`${productWorkspacePath}/${editingId ? encodeURIComponent(editingId) : 'new'}`);
-    setNotice(`${asset.name} added to the product visuals. Save details to keep the change.`);
+    navigate(`${productWorkspacePath}/${openLibraryDraftId ? encodeURIComponent(openLibraryDraftId) : 'new'}`);
+    setNotice(`${upload.name} added to the product visuals. Save details to keep the change.`);
   };
 
-  const deleteUpload = async (asset) => {
-    if (!asset.id || !window.confirm(`Delete “${asset.name}” from your library?`)) return;
+  const deleteUpload = async (upload) => {
+    if (!window.confirm(`Delete “${upload.name}” from your library?`)) return;
     try {
-      await api.delete(`/uploads/${asset.id}`);
-      setUploads((current) => current.filter((upload) => upload._id !== asset.id));
-      setNotice('Image removed from your library.');
+      await api.delete(`/uploads/${upload._id}`);
+      setUploads((current) => current.filter((file) => file._id !== upload._id));
+      setNotice('Upload removed from your library.');
     } catch (error) {
-      setNotice(error.response?.data?.message || 'Could not delete this image.');
+      setNotice(error.response?.data?.message || 'Could not delete this upload.');
     }
   };
 
-  const statCards = [
-    { label: 'Your products', value: products.length, icon: Shirt },
-    { label: 'Quotes requested', value: quotes.length, icon: FileText },
-    { label: 'Catalog styles', value: styles.length, icon: Layers },
-    { label: 'Saved addresses', value: addresses.length, icon: Truck },
-  ];
-
   return (
-    <div className="min-h-screen bg-[#f7f9f5] text-[#172033]">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[#10182b] text-white lg:flex">
-          <div>
-            <div className="border-b border-white/10 px-6 py-6">
-              <Link to="/" className="inline-flex items-center gap-3">
-                <CatalogImage src="/sayrab.png" alt="Sayrab" className="h-12 w-auto rounded-md bg-white p-1" />
-                <span className="text-sm font-black tracking-tight">Product workspace</span>
-              </Link>
-              <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Design · source · produce</p>
-            </div>
-            <nav className="space-y-1 px-3 py-5">
-              {navItems.map(({ id, label, icon: Icon }) => (
-                <button key={id} onClick={() => { setActiveArea(id); if (id === 'products') setProductTab('my'); }} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-xs font-bold transition ${activeArea === id ? 'bg-[#89ca2e] text-[#10182b]' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>
-                  <Icon size={17} />{label}
-                  {id === 'products' && products.length > 0 && <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[10px]">{products.length}</span>}
-                </button>
-              ))}
-            </nav>
-          </div>
-          <div className="border-t border-white/10 p-4">
-            <div className="rounded-2xl bg-white/5 p-3">
-              <p className="truncate text-xs font-bold">{user?.fullName || user?.name || 'Sayrab user'}</p>
-              <p className="mt-1 truncate text-[10px] text-white/50">{user?.email}</p>
-              <Link to="/dashboard" className="mt-3 inline-flex items-center gap-2 text-[10px] font-bold text-[#b4df76] hover:text-white"><ChevronLeft size={13} /> Back to Sayrab</Link>
-            </div>
-          </div>
-        </aside>
-
-        <main className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#e5e9e3] bg-white/95 px-4 py-3 backdrop-blur sm:px-7">
-            <div className="flex items-center gap-3 lg:hidden">
-              <CatalogImage src="/sayrab.png" alt="Sayrab" className="h-9 w-auto" />
-              <span className="text-xs font-black">Product workspace</span>
-            </div>
-            <div className="hidden lg:block">
-              <p className="text-[10px] font-black uppercase tracking-[0.15em] text-[#64748b]">Sayrab manufacturing</p>
-              <p className="mt-1 text-xs font-bold text-[#10182b]">{navItems.find((item) => item.id === activeArea)?.label || 'Product workspace'}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button onClick={() => { setLoading(true); refreshWorkspace(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-[#e5e9e3] px-3 py-2.5 text-[11px] font-black text-[#64748b] hover:bg-[#f7f9f5] disabled:opacity-50" aria-label="Refresh workspace data"><RotateCcw size={14} className={loading ? 'animate-spin' : ''} /><span className="hidden sm:inline">Refresh</span></button>
-              <Link to="/instant-quotation" className="inline-flex items-center gap-2 rounded-xl bg-[#10182b] px-3.5 py-2.5 text-[11px] font-black text-white transition hover:bg-[#263754]"><Sparkles size={14} /> Instant quotation</Link>
-              <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-[#89ca2e]/20 text-xs font-black text-[#367c35] sm:flex">{(user?.fullName || user?.name || 'S').slice(0, 1).toUpperCase()}</div>
-            </div>
-          </header>
-
-          <div className="border-b border-[#e5e9e3] bg-white px-3 py-2 lg:hidden">
-            <div className="flex gap-1 overflow-x-auto">
-              {navItems.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setActiveArea(id)} className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold ${activeArea === id ? 'bg-[#89ca2e]/15 text-[#367c35]' : 'text-[#64748b]'}`}><Icon size={14} />{label}</button>)}
-            </div>
-          </div>
-
-          <div className="mx-auto max-w-7xl space-y-7 px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
-            {notice && <div role="status" className="flex items-center justify-between rounded-xl border border-[#89ca2e]/40 bg-[#89ca2e]/10 px-4 py-3 text-xs font-bold text-[#367c35]">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={15} /></button></div>}
-            {loadError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">{loadError}</div>}
-            {activeArea === 'overview' && (
-              <OverviewView stats={statCards} loading={loading} products={products} examples={examples} onGo={setActiveArea} onNew={() => showProducts('catalog')} />
-            )}
-            {activeArea === 'products' && (
-              activeProduct ? <WorkspaceProductWorkflow
-                key={draftId || creationKey}
-                product={activeProduct} save={saveProduct} saving={saving} initial={!draftId}
-                owner={user?.fullName || user?.name} upload={uploadProductFile} uploads={uploads}
-                back={() => showProducts()}
-                renderSections={({ open, setOpen }) => <WorkflowSections product={activeProduct} catalog={productCatalog} materialPickers={materialPickers}
-                  saving={saving} save={saveProduct} upload={uploadProductFile} uploads={uploads} open={open} setOpen={setOpen} />}
-                renderAside={({ openSection }) => <WorkspaceProductReadiness product={activeProduct} catalog={productCatalog} openSection={openSection} />}
-              /> : draftId ? <div role="status" className="rounded-2xl border border-[#e5e9e3] bg-white p-6 text-sm">
-                {loading ? 'Loading tech pack…' : 'This tech pack is unavailable.'}
-                {!loading && <button type="button" onClick={() => showProducts()} className="ml-3 font-semibold text-[#367c35]">Back to products</button>}
-              </div> : <GuidedProducts
-                tab={productPage === 'new' ? 'catalog' : productTab === 'builder' ? 'my' : productTab}
-                show={showProducts} products={products} loading={loading} uploads={uploads}
-                choose={openStyleEditor} examples={examples} styles={styles}
-              />
-            )}
-            {activeArea === 'library' && <LibraryView assetId={libraryRoute?.params.assetId} assets={libraryAssets}
-              catalog={workspaceLibrary} sourceIndex={metadata.libraryIndex.categories} examples={examples} catalogStatus={catalogStatus}
-              query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(editor)} onDeleteUpload={deleteUpload} />}
-            {activeArea === 'procurement' && <ProcurementView tab={procurementTab} setTab={setProcurementTab} quotes={quotes} orders={orders} loading={loading} onChat={setChatQuotation} />}
-            {activeArea === 'messages' && <MessagesView quotes={quotes} loading={loading} onChat={setChatQuotation} />}
-            {activeArea === 'settings' && <SettingsView user={user} addresses={addresses} />}
-          </div>
-        </main>
-      </div>
+    <section aria-label="Brand Workspace" className="min-w-0 space-y-6 text-[#172033]">
+      {showWorkspaceHeader && <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-black text-[#10182b]">Brand Workspace</h1>
+        <div className="flex items-center gap-2">
+          <button onClick={() => { setLoading(true); setUploadsLoading(true); refreshWorkspace(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-[#e5e9e3] bg-white px-3 py-2.5 text-xs font-bold text-[#64748b] disabled:opacity-50" aria-label="Refresh workspace data">
+            <RotateCcw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+          <Link to={instantQuotationPath} className="inline-flex items-center gap-2 rounded-xl bg-[#89ca2e] px-3.5 py-2.5 text-xs font-bold text-[#10182b] hover:bg-[#78b327]">
+            <Sparkles size={14} /> Instant quotation
+          </Link>
+        </div>
+      </div>}
+      {notice && <div role="status" className="flex items-center justify-between rounded-xl border border-[#89ca2e]/40 bg-[#89ca2e]/10 px-4 py-3 text-xs font-bold text-[#367c35]">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={15} /></button></div>}
+      {loadError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">{loadError}</div>}
+      {activeArea === 'products' && (
+        activeProduct ? <WorkspaceProductWorkflow
+          key={draftId || creationKey}
+          product={activeProduct} save={saveProduct} saving={saving} initial={!draftId}
+          owner={user?.fullName || user?.name} upload={uploadProductFile} uploads={uploads}
+          back={() => showProducts()}
+          renderSections={({ open, setOpen }) => <WorkflowSections product={activeProduct} catalog={productCatalog} materialPickers={materialPickers}
+            saving={saving} save={saveProduct} upload={uploadProductFile} uploads={uploads} open={open} setOpen={setOpen} />}
+          renderAside={({ openSection }) => <WorkspaceProductReadiness product={activeProduct} catalog={productCatalog} openSection={openSection} />}
+        /> : draftId ? <div role="status" className="rounded-2xl border border-[#e5e9e3] bg-white p-6 text-sm">
+          {loading ? 'Loading tech pack…' : 'This tech pack is unavailable.'}
+          {!loading && <button type="button" onClick={() => showProducts()} className="ml-3 font-semibold text-[#367c35]">Back to products</button>}
+        </div> : <GuidedProducts
+          tab={productPage === 'new' ? 'catalog' : ['builder', 'catalog'].includes(productTab) ? 'my' : productTab}
+          show={showProducts} products={products} loading={loading} uploads={uploads}
+          choose={openStyleEditor} examples={examples} styles={styles}
+        />
+      )}
+      {activeArea === 'library' && <LibraryView assetId={libraryRoute?.params.assetId} uploads={uploads} loading={uploadsLoading} uploadLoadFailed={uploadLoadFailed}
+        catalog={workspaceLibrary} sourceIndex={metadata.libraryIndex.categories} examples={examples} catalogStatus={catalogStatus}
+        query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(openLibraryDraft)} onDeleteUpload={deleteUpload} />}
+      {activeArea === 'procurement' && <ProcurementView tab={procurementTab} setTab={setProcurementTab} quotes={quotes} orders={orders} loading={loading} onChat={setChatQuotation} />}
+      {activeArea === 'messages' && <MessagesView quotes={quotes} loading={loading} onChat={setChatQuotation} />}
+      {activeArea === 'settings' && <SettingsView user={user} addresses={addresses} />}
       {chatQuotation && <QuotationChatModal quotation={chatQuotation} onClose={() => setChatQuotation(null)} />}
-    </div>
-  );
-}
-
-function OverviewView({ stats, loading, products, examples, onGo, onNew }) {
-  return (
-    <>
-      <SectionTitle eyebrow="Your apparel operations" title="From product idea to production" description="Build tech packs, organize product references, and follow real quote requests through Sayrab." action={<button onClick={onNew} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-xs font-black text-white hover:bg-[#2f6a2f]"><Plus size={16} /> Create product</button>} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[#e5e9e3] bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-bold text-[#64748b]">{label}</span><span className="rounded-xl bg-[#89ca2e]/15 p-2 text-[#367c35]"><Icon size={17} /></span></div><p className="mt-4 text-3xl font-black text-[#10182b]">{loading ? '—' : value}</p></div>)}
-      </div>
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_0.85fr]">
-        <section className="rounded-3xl border border-[#e5e9e3] bg-white p-6 sm:p-7">
-          <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.15em] text-[#367c35]">Get started</p><h2 className="mt-2 text-xl font-black text-[#10182b]">Your first product, start to finish</h2><p className="mt-2 text-xs leading-5 text-[#64748b]">Follow the same product workflow you saw in LabwearOS, connected to Sayrab’s current quotation and manufacturing services.</p></div><span className="rounded-full bg-[#f7f9f5] px-3 py-1 text-[10px] font-black text-[#64748b]">{products.length ? 'In progress' : '0 of 4 complete'}</span></div>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            {[
-              ['01', 'Create a product', 'Choose a garment style and prepare a tech pack.', 'products'],
-              ['02', 'Request a quote', 'Use the live Sayrab quotation workflow.', 'procurement'],
-              ['03', 'Review sampling', 'Follow sample milestones when a quote becomes an order.', 'procurement'],
-              ['04', 'Track production', 'Keep order and shipment status together.', 'procurement'],
-            ].map(([num, title, text, area]) => <button key={num} onClick={() => onGo(area)} className="group flex gap-3 rounded-2xl border border-[#e5e9e3] p-4 text-left transition hover:border-[#89ca2e] hover:bg-[#f7f9f5]"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#89ca2e]/15 text-[10px] font-black text-[#367c35]">{num}</span><span><span className="block text-xs font-black text-[#10182b]">{title}</span><span className="mt-1 block text-[11px] leading-5 text-[#64748b]">{text}</span></span><ArrowRight className="ml-auto mt-1 shrink-0 text-[#b6c1b0] transition group-hover:translate-x-1 group-hover:text-[#367c35]" size={15} /></button>)}
-          </div>
-        </section>
-        <section className="rounded-3xl bg-[#10182b] p-6 text-white sm:p-7">
-          <div className="flex items-center gap-2 text-[#b4df76]"><Sparkles size={17} /><p className="text-[10px] font-black uppercase tracking-[0.16em]">Sayrab tools</p></div>
-          <h2 className="mt-3 text-xl font-black">Need a production estimate?</h2>
-          <p className="mt-2 text-xs leading-6 text-white/65">Use Sayrab’s existing instant-quotation service to extract specifications and calculate an estimate from its rate data.</p>
-          <Link to="/instant-quotation" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#89ca2e] px-4 py-3 text-xs font-black text-[#10182b] hover:bg-[#b4df76]">Open instant quotation <ArrowRight size={15} /></Link>
-          <div className="mt-7 border-t border-white/10 pt-5"><p className="text-[10px] font-black uppercase tracking-[0.15em] text-white/50">Imported account examples</p><div className="mt-3 space-y-2">{examples.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 text-xs"><span className="truncate font-bold">{item.name}</span><span className="shrink-0 text-white/55">{item.id}</span></div>)}</div><p className="mt-3 text-[10px] leading-4 text-white/45">Reference examples only. They are not live Sayrab orders or quotes.</p></div>
-        </section>
-      </div>
-    </>
+    </section>
   );
 }
 
@@ -517,7 +415,7 @@ function editableProduct(product) {
 function GuidedProducts({ tab, show, products, loading, uploads, choose, examples, styles }) {
   return <>
     <SectionTitle eyebrow="Product studio" title="Products and tech packs"
-      action={<button type="button" onClick={() => show('catalog')} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-sm font-bold text-white"><Plus size={16} /> New product</button>} />
+      action={<button type="button" onClick={() => show('catalog')} className="inline-flex items-center gap-2 rounded-xl bg-[#89ca2e] px-4 py-3 text-sm font-bold text-[#10182b] transition-colors hover:bg-[#78b327]"><Plus size={16} /> New product</button>} />
     <nav aria-label="Product views" className="flex flex-wrap gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-2">
       {[['my', 'My products'], ['examples', 'Examples'], ['catalog', 'Style catalog']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined}
         onClick={() => show(id)} className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === id ? 'bg-[#10182b] text-white' : 'hover:bg-[#f3f6ef]'}`}>{label}</button>)}
@@ -599,9 +497,11 @@ function renderLibraryPreview(item) {
   return <AssetPreview asset={item} type={item.type.toLowerCase()} fill />;
 }
 
-function LibraryView({ assetId, assets, catalog, sourceIndex, examples, catalogStatus, query, setQuery, uploading, uploadAsset, onUseAsset, hasOpenDraft, onDeleteUpload }) {
+function LibraryView({ assetId, uploads, loading, uploadLoadFailed, catalog, sourceIndex, examples, catalogStatus, query, setQuery, uploading, uploadAsset, onUseAsset, hasOpenDraft, onDeleteUpload }) {
   const [view, setView] = useState('templates');
-  const filtered = assets.filter((asset) => (asset.name + ' ' + asset.group).toLowerCase().includes(query.toLowerCase()));
+  const search = query.trim().toLowerCase();
+  const filtered = uploads.filter((upload) => upload.name.toLowerCase().includes(search));
+  const emptyMessage = search && uploads.length > 0 ? 'No matching uploads.' : 'No uploads yet.';
   const templates = catalogStatus === 'ready' ? <WorkspaceTemplateLibrary
     assetId={assetId}
     catalog={catalog}
@@ -617,17 +517,49 @@ function LibraryView({ assetId, assets, catalog, sourceIndex, examples, catalogS
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-1.5" aria-label="Library view">
         <button type="button" aria-pressed={view === 'templates'} onClick={() => setView('templates')} className={tabClass('templates')}>Catalog options</button>
-        <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')} className={tabClass('files')}>Local files <span className="ml-1 opacity-70">{assets.length}</span></button>
+        <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')} className={tabClass('files')}>Your uploads <span className="ml-1 opacity-70">{uploads.length}</span></button>
       </div>
-      <label className={'inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#367c35] px-4 py-2.5 text-sm font-bold text-white ' + (uploading ? 'opacity-60' : '')}>
+      <label className={'inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#89ca2e] px-4 py-2.5 text-sm font-bold text-[#10182b] transition-colors hover:bg-[#78b327] ' + (uploading ? 'opacity-60' : '')}>
         <Upload size={15} />{uploading ? 'Uploading…' : 'Upload image'}
         <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={uploadAsset} />
       </label>
     </div>
     {view === 'templates' ? templates : <>
-      <SectionTitle title="Local files" description="Browse garment references and uploaded images." />
-    <div className="flex items-center gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-3"><Search size={16} className="ml-2 text-[#94a3b8]"/><input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search products, materials, trims, labels…" className="w-full bg-transparent py-2 text-xs outline-none"/><span className="shrink-0 rounded-lg bg-[#f7f9f5] px-2 py-1 text-[10px] font-black text-[#64748b]">{filtered.length} files</span></div>
-    <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">{filtered.map((asset,index)=><article key={`${asset.url}-${index}`} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><div className="flex aspect-square items-center justify-center bg-[#f7f9f5] p-3"><CatalogImage src={asset.url} alt={asset.name} loading="lazy" className="h-full w-full object-contain" /></div><div className="p-3"><p className="truncate text-[11px] font-black capitalize text-[#10182b]">{asset.name}</p><p className="mt-1 truncate text-[9px] font-bold uppercase tracking-wider text-[#64748b]">{asset.group}</p><div className="mt-3 flex flex-wrap gap-3">{hasOpenDraft && <button onClick={()=>onUseAsset(asset)} className="text-[10px] font-black text-[#367c35]">Add to open draft</button>}{asset.id && <button onClick={()=>onDeleteUpload(asset)} className="text-[10px] font-black text-red-600">Delete upload</button>}</div></div></article>)}</div>
+      <SectionTitle title="Your uploads" />
+      {uploads.length > 0 && (
+        <div className="flex items-center gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-3">
+          <Search size={16} className="ml-2 text-[#94a3b8]" aria-hidden="true" />
+          <input type="search" aria-label="Search your uploads" value={query} onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search your uploads" className="w-full bg-transparent text-xs outline-none" />
+          <span className="shrink-0 rounded-lg bg-[#f7f9f5] px-2 py-1 text-[10px] font-black text-[#64748b]">{filtered.length} files</span>
+        </div>
+      )}
+      {filtered.length === 0 ? (
+        <p role="status" className="rounded-2xl border border-[#e5e9e3] bg-white p-5 text-sm text-[#64748b]">
+          {loading ? 'Loading uploads…' : uploadLoadFailed ? 'Your uploads could not be loaded.' : emptyMessage}
+        </p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+          {filtered.map((upload) => {
+            const isImage = upload.type === 'image' || upload.type?.startsWith('image/') || upload.url?.startsWith('data:image/');
+            return (
+              <article key={upload._id} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white">
+                <div className="flex aspect-square items-center justify-center bg-[#f7f9f5] p-3">
+                  {isImage ? <CatalogImage src={upload.url} alt={upload.name} loading="lazy" className="h-full w-full object-contain" />
+                    : <FileText size={36} aria-hidden="true" className="text-[#64748b]" />}
+                </div>
+                <div className="p-3">
+                  <p className="truncate text-[11px] font-black text-[#10182b]">{upload.name}</p>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {hasOpenDraft && isImage && <button type="button" onClick={() => onUseAsset(upload)} className="text-[10px] font-black text-[#367c35]">Add to open draft</button>}
+                    <button type="button" onClick={() => onDeleteUpload(upload)} className="text-[10px] font-black text-red-600">Delete upload</button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </>}
   </>;
 }
@@ -637,16 +569,16 @@ function ProcurementView({ tab, setTab, quotes, orders, loading, onChat }) {
   const sampleQuotes = quotes.filter((quote) => quote.orderType === 'sample');
   const shipmentOrders = orders.filter((order) => order.trackingNumber || ['shipped', 'in_transit', 'delivered'].includes(order.shippingStatus) || ['shipped', 'delivered'].includes(order.orderStatus));
   return <>
-    <SectionTitle eyebrow="Orders and sourcing" title="Procurement" description="Quotes, order payments, sample requests, and shipments come from Sayrab’s authenticated records." action={<Link to="/instant-quotation" className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-xs font-black text-white"><Plus size={15}/> Request estimate</Link>} />
+    <SectionTitle eyebrow="Orders and sourcing" title="Procurement" description="Quotes, order payments, sample requests, and shipments come from Sayrab’s authenticated records." action={<Link to={instantQuotationPath} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-xs font-black text-white"><Plus size={15}/> Request estimate</Link>} />
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-[#e5e9e3] bg-white p-2">{[['quotes','Quotes'],['orders','Orders & payments'],['samples','Samples'],['shipments','Shipments']].map(([id,label])=><button key={id} onClick={()=>setTab(id)} className={`shrink-0 rounded-xl px-4 py-2.5 text-[11px] font-black ${tab===id?'bg-[#10182b] text-white':'text-[#64748b] hover:bg-[#f7f9f5]'}`}>{label}</button>)}</div>
-    {loading ? <div className="rounded-2xl bg-white p-12 text-center text-sm text-[#64748b]">Loading procurement records…</div> : tab === 'quotes' ? (quotes.length ? <div className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 border-b border-[#e5e9e3] px-5 py-3 text-[9px] font-black uppercase tracking-wider text-[#64748b]"><span>Project</span><span>Status</span><span>Updated</span></div>{quotes.map((quote)=><div key={quote._id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 border-b border-[#f0f2ef] px-5 py-4 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-black text-[#10182b]">{quote.projectName || quote.designSpec?.garment?.style || 'Untitled quotation'}</p><p className="mt-1 text-[10px] text-[#64748b]">{quote.orderType || 'bulk'} · {quote.quantity || '—'} units · {quote._id}</p></div><span className="rounded-full bg-[#f7f9f5] px-2.5 py-1 text-[9px] font-black capitalize text-[#367c35]">{String(quote.status || 'draft').replaceAll('_',' ')}</span><div className="text-right"><p className="text-[10px] font-bold text-[#64748b]">{safeDate(quote.updatedAt || quote.createdAt)}</p><button onClick={()=>onChat(quote)} className="mt-1 text-[10px] font-black text-[#367c35]">Open quote chat</button></div></div>)}</div> : <EmptyState icon={FileText} title="No quote requests yet" description="There were no LabwearOS quote requests in the captured account. Sayrab quotes will appear here after you submit an estimate." action={<Link to="/instant-quotation" className="rounded-xl bg-[#367c35] px-4 py-2.5 text-xs font-black text-white">Open quotation tool</Link>} />) : tab === 'orders' ? (orders.length ? <div className="space-y-3">{orders.map((order)=><article key={order._id} className="rounded-2xl border border-[#e5e9e3] bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-[#64748b]">{order.orderType || 'bulk'} order · {order._id}</p><h2 className="mt-1 text-sm font-black text-[#10182b]">{order.products?.map((item)=>item.name).filter(Boolean).join(', ') || order.designSpec?.garment?.style || 'Production order'}</h2><p className="mt-1 text-[10px] text-[#64748b]">Placed {safeDate(order.createdAt)} · {order.products?.reduce((sum,item)=>sum + Number(item.quantity || 0),0) || '—'} units</p></div><span className="rounded-full bg-[#89ca2e]/15 px-3 py-1 text-[10px] font-black capitalize text-[#367c35]">{String(order.productionStatus || order.orderStatus || 'pending').replaceAll('_',' ')}</span></div><div className="mt-4 grid gap-3 border-t border-[#eef1eb] pt-4 sm:grid-cols-3"><p className="text-[10px] text-[#64748b]">Order status <strong className="ml-1 capitalize text-[#10182b]">{String(order.orderStatus || 'placed').replaceAll('_',' ')}</strong></p><p className="text-[10px] text-[#64748b]">Payment <strong className="ml-1 capitalize text-[#10182b]">{String(order.paymentStatus || 'pending').replaceAll('_',' ')}</strong></p><p className="text-[10px] text-[#64748b]">Total <strong className="ml-1 text-[#10182b]">{money(order.total, order.currency || 'USD')}</strong></p></div></article>)}</div> : <EmptyState icon={DollarSign} title="No orders or payment records" description="Sayrab orders appear here with their backend payment and production statuses. LabwearOS had no orders in the captured account." />) : tab === 'samples' ? (sampleQuotes.length ? <div className="space-y-3">{sampleQuotes.map((quote)=><article key={quote._id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-5"><div><p className="text-xs font-black text-[#10182b]">{quote.projectName || 'Sample request'}</p><p className="mt-1 text-[10px] capitalize text-[#64748b]">{String(quote.status || 'draft').replaceAll('_',' ')} · {quote.quantity || 1} sample units</p></div><button onClick={()=>onChat(quote)} className="text-[10px] font-black text-[#367c35]">Open sample conversation</button></article>)}</div> : <EmptyState icon={Shirt} title="No sample requests" description="Sample requests will appear here when they are recorded in Sayrab. LabwearOS had no sample productions in the captured account." />) : (shipmentOrders.length ? <div className="space-y-3">{shipmentOrders.map((order)=><article key={order._id} className="rounded-2xl border border-[#e5e9e3] bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black text-[#10182b]">{order.products?.map((item)=>item.name).filter(Boolean).join(', ') || 'Shipment'}</p><p className="mt-1 text-[10px] text-[#64748b]">{order.carrier || 'Carrier pending'}{order.trackingNumber ? ` · ${order.trackingNumber}` : ''}</p></div><span className="rounded-full bg-[#f7f9f5] px-3 py-1 text-[10px] font-black capitalize text-[#367c35]">{String(order.shippingStatus || order.orderStatus || 'pending').replaceAll('_',' ')}</span></div>{order.estimatedDelivery && <p className="mt-3 text-[10px] text-[#64748b]">Estimated delivery: {safeDate(order.estimatedDelivery)}</p>}</article>)}</div> : <EmptyState icon={Truck} title="No shipments to track" description="Tracking details will appear here after a Sayrab order ships. LabwearOS had no bulk shipments in the captured account." />)}
+    {loading ? <div className="rounded-2xl bg-white p-12 text-center text-sm text-[#64748b]">Loading procurement records…</div> : tab === 'quotes' ? (quotes.length ? <div className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 border-b border-[#e5e9e3] px-5 py-3 text-[9px] font-black uppercase tracking-wider text-[#64748b]"><span>Project</span><span>Status</span><span>Updated</span></div>{quotes.map((quote)=><div key={quote._id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 border-b border-[#f0f2ef] px-5 py-4 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-black text-[#10182b]">{quote.projectName || quote.designSpec?.garment?.style || 'Untitled quotation'}</p><p className="mt-1 text-[10px] text-[#64748b]">{quote.orderType || 'bulk'} · {quote.quantity || '—'} units · {quote._id}</p></div><span className="rounded-full bg-[#f7f9f5] px-2.5 py-1 text-[9px] font-black capitalize text-[#367c35]">{String(quote.status || 'draft').replaceAll('_',' ')}</span><div className="text-right"><p className="text-[10px] font-bold text-[#64748b]">{safeDate(quote.updatedAt || quote.createdAt)}</p><button onClick={()=>onChat(quote)} className="mt-1 text-[10px] font-black text-[#367c35]">Open quote chat</button></div></div>)}</div> : <EmptyState icon={FileText} title="No quote requests yet" description="There were no LabwearOS quote requests in the captured account. Sayrab quotes will appear here after you submit an estimate." action={<Link to={instantQuotationPath} className="rounded-xl bg-[#367c35] px-4 py-2.5 text-xs font-black text-white">Open quotation tool</Link>} />) : tab === 'orders' ? (orders.length ? <div className="space-y-3">{orders.map((order)=><article key={order._id} className="rounded-2xl border border-[#e5e9e3] bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-[#64748b]">{order.orderType || 'bulk'} order · {order._id}</p><h2 className="mt-1 text-sm font-black text-[#10182b]">{order.products?.map((item)=>item.name).filter(Boolean).join(', ') || order.designSpec?.garment?.style || 'Production order'}</h2><p className="mt-1 text-[10px] text-[#64748b]">Placed {safeDate(order.createdAt)} · {order.products?.reduce((sum,item)=>sum + Number(item.quantity || 0),0) || '—'} units</p></div><span className="rounded-full bg-[#89ca2e]/15 px-3 py-1 text-[10px] font-black capitalize text-[#367c35]">{String(order.productionStatus || order.orderStatus || 'pending').replaceAll('_',' ')}</span></div><div className="mt-4 grid gap-3 border-t border-[#eef1eb] pt-4 sm:grid-cols-3"><p className="text-[10px] text-[#64748b]">Order status <strong className="ml-1 capitalize text-[#10182b]">{String(order.orderStatus || 'placed').replaceAll('_',' ')}</strong></p><p className="text-[10px] text-[#64748b]">Payment <strong className="ml-1 capitalize text-[#10182b]">{String(order.paymentStatus || 'pending').replaceAll('_',' ')}</strong></p><p className="text-[10px] text-[#64748b]">Total <strong className="ml-1 text-[#10182b]">{money(order.total, order.currency || 'USD')}</strong></p></div></article>)}</div> : <EmptyState icon={DollarSign} title="No orders or payment records" description="Sayrab orders appear here with their backend payment and production statuses. LabwearOS had no orders in the captured account." />) : tab === 'samples' ? (sampleQuotes.length ? <div className="space-y-3">{sampleQuotes.map((quote)=><article key={quote._id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-5"><div><p className="text-xs font-black text-[#10182b]">{quote.projectName || 'Sample request'}</p><p className="mt-1 text-[10px] capitalize text-[#64748b]">{String(quote.status || 'draft').replaceAll('_',' ')} · {quote.quantity || 1} sample units</p></div><button onClick={()=>onChat(quote)} className="text-[10px] font-black text-[#367c35]">Open sample conversation</button></article>)}</div> : <EmptyState icon={Shirt} title="No sample requests" description="Sample requests will appear here when they are recorded in Sayrab. LabwearOS had no sample productions in the captured account." />) : (shipmentOrders.length ? <div className="space-y-3">{shipmentOrders.map((order)=><article key={order._id} className="rounded-2xl border border-[#e5e9e3] bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-black text-[#10182b]">{order.products?.map((item)=>item.name).filter(Boolean).join(', ') || 'Shipment'}</p><p className="mt-1 text-[10px] text-[#64748b]">{order.carrier || 'Carrier pending'}{order.trackingNumber ? ` · ${order.trackingNumber}` : ''}</p></div><span className="rounded-full bg-[#f7f9f5] px-3 py-1 text-[10px] font-black capitalize text-[#367c35]">{String(order.shippingStatus || order.orderStatus || 'pending').replaceAll('_',' ')}</span></div>{order.estimatedDelivery && <p className="mt-3 text-[10px] text-[#64748b]">Estimated delivery: {safeDate(order.estimatedDelivery)}</p>}</article>)}</div> : <EmptyState icon={Truck} title="No shipments to track" description="Tracking details will appear here after a Sayrab order ships. LabwearOS had no bulk shipments in the captured account." />)}
   </>;
 }
 
 function MessagesView({ quotes, loading, onChat }) {
   return <>
     <SectionTitle eyebrow="Production conversations" title="Messages" description="Private conversations are attached to quote requests and use Sayrab’s existing quotation chat." />
-    {loading ? <div className="rounded-2xl bg-white p-12 text-center text-sm text-[#64748b]">Loading conversations…</div> : quotes.length ? <div className="space-y-3">{quotes.map((quote)=><button key={quote._id} onClick={()=>onChat(quote)} className="flex w-full items-center gap-4 rounded-2xl border border-[#e5e9e3] bg-white p-4 text-left hover:border-[#89ca2e]"><span className="rounded-xl bg-[#89ca2e]/15 p-3 text-[#367c35]"><MessageSquare size={18}/></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-black text-[#10182b]">{quote.projectName || 'Quotation conversation'}</span><span className="mt-1 block text-[10px] text-[#64748b]">{quote.assignedManufacturer?.companyName || 'Sayrab production team'} · {String(quote.status || 'draft').replaceAll('_',' ')}</span></span><ArrowRight size={16} className="text-[#367c35]"/></button>)}</div> : <EmptyState icon={MessageSquare} title="No conversations yet" description="Create a quotation first. Sayrab keeps each production conversation attached to its quote for context." action={<Link to="/instant-quotation" className="rounded-xl bg-[#367c35] px-4 py-2.5 text-xs font-black text-white">Start a quotation</Link>} />}
+    {loading ? <div className="rounded-2xl bg-white p-12 text-center text-sm text-[#64748b]">Loading conversations…</div> : quotes.length ? <div className="space-y-3">{quotes.map((quote)=><button key={quote._id} onClick={()=>onChat(quote)} className="flex w-full items-center gap-4 rounded-2xl border border-[#e5e9e3] bg-white p-4 text-left hover:border-[#89ca2e]"><span className="rounded-xl bg-[#89ca2e]/15 p-3 text-[#367c35]"><MessageSquare size={18}/></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-black text-[#10182b]">{quote.projectName || 'Quotation conversation'}</span><span className="mt-1 block text-[10px] text-[#64748b]">{quote.assignedManufacturer?.companyName || 'Sayrab production team'} · {String(quote.status || 'draft').replaceAll('_',' ')}</span></span><ArrowRight size={16} className="text-[#367c35]"/></button>)}</div> : <EmptyState icon={MessageSquare} title="No conversations yet" description="Create a quotation first. Sayrab keeps each production conversation attached to its quote for context." action={<Link to={instantQuotationPath} className="rounded-xl bg-[#367c35] px-4 py-2.5 text-xs font-black text-white">Start a quotation</Link>} />}
   </>;
 }
 

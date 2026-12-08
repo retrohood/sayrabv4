@@ -1,11 +1,13 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
-import { protect, requireFundraiser } from '../middleware/auth.js';
+import { authorize, protect } from '../middleware/auth.js';
+import { MANAGER_ROLES } from '../constants/index.js';
 import MockupShare from '../models/MockupShare.js';
 import { DEMO_USER_ID } from '../utils/demoAuth.js';
 
 const router = express.Router();
+const requireStudioFundraiser = authorize(...MANAGER_ROLES);
 const inFlight = new Set();
 const lastRequest = new Map();
 const demoShares = new Map();
@@ -71,13 +73,13 @@ async function render({ parts, ratio, size, quality }) {
   throw new Error('No image was returned. Try adjusting the prompt or references.');
 }
 
-router.get('/status', (_req, res) => res.json({ configured: Boolean(key()) }));
+router.get('/status', protect, requireStudioFundraiser, (_req, res) => res.json({ configured: Boolean(key()) }));
 
 const ownerId = (user) => String(user._id) === DEMO_USER_ID ? `${user._id}:${user.email || ''}` : String(user._id);
 const validToken = /^[\w-]{32}$/;
 const connected = () => mongoose.connection.readyState === 1;
 
-router.post('/shares', protect, requireFundraiser, async (req, res) => {
+router.post('/shares', protect, requireStudioFundraiser, async (req, res) => {
   const { image, name, days } = req.body || {};
   if (!Number.isInteger(days) || ![1, 3, 7].includes(days) || typeof name !== 'string' || !name.trim() || name.length > 100) {
     return res.status(400).json({ message: 'Add a name and choose an available link expiration.' });
@@ -112,7 +114,7 @@ router.get('/shares/:token', async (req, res) => {
   } catch { return res.status(503).json({ message: 'Could not load this shared image.' }); }
 });
 
-router.delete('/shares/:token', protect, requireFundraiser, async (req, res) => {
+router.delete('/shares/:token', protect, requireStudioFundraiser, async (req, res) => {
   const { token } = req.params;
   const owner = ownerId(req.user);
   if (!validToken.test(token)) return res.status(404).json({ message: 'Share link not found.' });
@@ -123,7 +125,7 @@ router.delete('/shares/:token', protect, requireFundraiser, async (req, res) => 
   } catch { return res.status(503).json({ message: 'Could not revoke this share link.' }); }
 });
 
-router.post('/generate', protect, requireFundraiser, async (req, res) => {
+router.post('/generate', protect, requireStudioFundraiser, async (req, res) => {
   const { mode, operation = 'generate', prompt, ratio, size, quality, count = 1, references = [] } = req.body || {};
   if (!Object.hasOwn(layouts, mode) || !Object.hasOwn(operations, operation) || !ratios.has(ratio) || !sizes.has(size)
     || !['fast', 'detail'].includes(quality) || !Number.isInteger(count) || count < 1 || count > 3

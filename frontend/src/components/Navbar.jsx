@@ -31,7 +31,6 @@ export default function Navbar() {
     { to: '/', label: 'Home' },
     { to: '/start-campaign', label: 'Start a Campaign' },
     { to: '/store', label: 'Merch Store' },
-    { to: '/ai-mockup-generator', label: 'Design Studio' },
     { to: '/reviews', label: 'Reviews' },
     { to: '/about', label: 'About Us' },
   ];

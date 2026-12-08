@@ -1,4 +1,4 @@
-export const productWorkspacePath = '/brand-workspace/products';
+export { productWorkspacePath } from './brandWorkspaceRoutes.mjs';
 export const standardSizes = ['XS', 'S', 'M', 'L', 'XL'];
 export const productSections = [
   ['fabrics', 'Fabrics'], ['trims', 'Trims'], ['fits', 'Measurements'], ['washFinishes', 'Wash & Finishes'],

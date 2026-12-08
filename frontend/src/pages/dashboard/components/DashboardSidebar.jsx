@@ -1,9 +1,7 @@
 import {
   LayoutDashboard,
   Megaphone,
-  UploadCloud,
   Settings,
-  Coins,
   LogOut,
   ShoppingBag,
   Calculator,
@@ -18,9 +16,19 @@ import {
   PlusCircle,
   Wallet,
   Sparkles,
-  Layers,
+  Shirt,
+  Library,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { designStudioPath, instantQuotationPath, productWorkspacePath, workspaceLibraryPath } from '../../../utils/brandWorkspaceRoutes.mjs';
+
+const workspaceItems = [
+  { section: 'Brand Workspace' },
+  { id: 'workspace-design-studio', label: 'Design Studio', icon: Sparkles, to: designStudioPath },
+  { id: 'workspace-products', label: 'Products', icon: Shirt, to: productWorkspacePath },
+  { id: 'workspace-library', label: 'Library', icon: Library, to: workspaceLibraryPath },
+  { id: 'workspace-instant-quotation', label: 'Instant Quotation', icon: Calculator, to: instantQuotationPath },
+];
 
 export default function DashboardSidebar({
   activeTab,
@@ -28,6 +36,7 @@ export default function DashboardSidebar({
   isSidebarOpen,
   setIsSidebarOpen,
   isFundraiser,
+  canOpenWorkspace,
   logout,
   cartCount = 0,
 }) {
@@ -35,16 +44,15 @@ export default function DashboardSidebar({
   const fundraiserItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'campaigns', label: 'My Campaigns', icon: Megaphone },
-    { id: 'uploads', label: 'My Uploads', icon: UploadCloud },
     { id: 'fundraising', label: 'Fundraising', icon: PlusCircle, badge: 'Create' },
     { id: 'online_store', label: 'Online Store', icon: ShoppingBag, badge: 'Customizer' },
-    { id: 'brand_workspace', label: 'Product Workspace', icon: Layers, to: '/brand-workspace' },
-    { id: 'payouts', label: 'Withdrawals', icon: Wallet },
+    ...(canOpenWorkspace ? workspaceItems : []),
     { section: 'Manufacturing & Orders' },
     { id: 'bulk_quotation_orders', label: 'Bulk & Sample Orders', icon: FileText },
     { id: 'fundraiser_orders', label: 'Orders Received', icon: PackageCheck },
-    { id: 'instant_quotation', label: 'Instant Quotation', icon: Calculator },
+    ...(!canOpenWorkspace ? [{ id: 'instant_quotation', label: 'Instant Quotation', icon: Calculator }] : []),
     { section: 'Preferences' },
+    { id: 'payouts', label: 'Withdrawals', icon: Wallet },
     { id: 'settings', label: 'Account Settings', icon: Settings },
   ];
 
@@ -62,14 +70,14 @@ export default function DashboardSidebar({
   ];
 
   const menuItems = isFundraiser ? fundraiserItems : donorItems;
+  const activeColors = isFundraiser
+    ? 'bg-[#89ca2e] text-[#10182b] hover:bg-[#78b327] shadow-xs'
+    : 'bg-[#89ca2e]/10 text-[#367c35] border-r-4 border-[#89ca2e] shadow-xs';
 
   const handleSelectTab = (tabId, to) => {
-    if (to) {
-      navigate(to);
-      if (window.innerWidth < 1024) setIsSidebarOpen(false);
-      return;
-    }
-    setActiveTab(tabId);
+    if (to) navigate(to);
+    else setActiveTab(tabId);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (window.innerWidth < 1024) {
       setIsSidebarOpen(false);
     }
@@ -87,7 +95,9 @@ export default function DashboardSidebar({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed lg:sticky top-20 left-0 z-40 h-[calc(100vh-5rem)] w-64 bg-white border-r border-[#e5e9e3] flex flex-col justify-between transition-transform duration-300 ease-in-out ${
+        id="dashboard-sidebar"
+        aria-label="Dashboard sidebar"
+        className={`fixed lg:sticky top-20 left-0 z-40 h-[calc(100vh-5rem)] w-64 shrink-0 bg-white border-r border-[#e5e9e3] flex flex-col justify-between transition-transform duration-300 ease-in-out ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -109,6 +119,7 @@ export default function DashboardSidebar({
             // Map legacy aliases
             const isTabActive =
               activeTab === item.id ||
+              (item.id === 'workspace-instant-quotation' && activeTab === 'instant_quotation') ||
               (item.id === 'fundraising' && activeTab === 'new_campaign') ||
               (item.id === 'donor_overview' && activeTab === 'overview' && !isFundraiser);
 
@@ -116,18 +127,16 @@ export default function DashboardSidebar({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isTabActive ? 'page' : undefined}
                 onClick={() => handleSelectTab(item.id, item.to)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   isTabActive
-                    ? 'bg-[#89ca2e]/10 text-[#367c35] border-r-4 border-[#89ca2e] shadow-xs'
+                    ? activeColors
                     : 'text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <Icon
-                    size={17}
-                    className={isTabActive ? 'text-[#367c35]' : 'text-[#64748b]'}
-                  />
+                  <Icon size={17} />
                   <span>{item.label}</span>
                 </div>
 

@@ -5,9 +5,7 @@ import {
   Wallet,
   ArrowUpRight,
   PlusCircle,
-  Calendar,
   Users,
-  CheckCircle,
   Clock,
   Sparkles,
 } from 'lucide-react';
@@ -18,6 +16,7 @@ export default function FundraiserOverviewView({
   campaigns = [],
   donations = [],
   setActiveTab,
+  children,
 }) {
   const activeCampaignsList = campaigns.filter((c) => c.status === 'active' || c.status === 'approved');
   const availableBalance = stats?.availableBalance || Math.max(0, (stats?.totalRaised || 0) * 0.95);
@@ -137,6 +136,8 @@ export default function FundraiserOverviewView({
           </button>
         </div>
       </div>
+
+      {children}
 
       {/* Main Content Grid: Campaigns Progress & Recent Donors */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { useAuth } from '../context/AuthContext';
+import { getBrandWorkspaceRoute } from '../utils/brandWorkspaceRoutes.mjs';
 
 export default function Layout({ children }) {
   const location = useLocation();
@@ -13,7 +14,7 @@ export default function Layout({ children }) {
     location.pathname.startsWith('/dashboard') ||
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/manufacturer') ||
-    location.pathname.startsWith('/brand-workspace');
+    Boolean(getBrandWorkspaceRoute(location.pathname));
 
   // Dedicated Manufacturer Account Guard:
   // Manufacturer accounts cannot access home page, campaigns, store, or other buyer/fundraiser pages.

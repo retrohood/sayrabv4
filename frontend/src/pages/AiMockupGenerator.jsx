@@ -10,7 +10,7 @@ import api from '../api/client';
 import MockupStage from '../components/MockupStage';
 import StudioLibrary, { StudioAssetDetails } from '../components/StudioLibrary';
 import { useAuth } from '../context/AuthContext';
-import { isFundraiserUser } from '../utils/format';
+import { canAccessBrandWorkspace } from '../utils/brandWorkspaceRoutes.mjs';
 import { newWorkflow, productWorkspacePath, withSection } from '../utils/productWorkflow.mjs';
 import { buildStudioCatalog, libraryCategories, specSections, techPackCatalogItem } from '../utils/mockupCatalog.mjs';
 import { useCatalogMetadata } from '../utils/catalogMetadata';
@@ -98,7 +98,7 @@ function Studio({ owner, user }) {
   const uploadIntent = useRef({ role: 'base', use: 'source' });
   const saveQueue = useRef(Promise.resolve());
   const savedSnapshot = useRef(null);
-  const canGenerate = isFundraiserUser(user) || user?.role === 'admin';
+  const canGenerate = canAccessBrandWorkspace(user);
 
   useEffect(() => {
     let alive = true;
@@ -388,13 +388,13 @@ function Studio({ owner, user }) {
   const recent = [...projects].sort((a, b) => b.time.localeCompare(a.time));
   const fileRoles = ['base', 'fabric', 'graphic', 'avatar'];
 
-  return <section className="mx-auto max-w-[1510px] px-3 py-4 sm:px-6 lg:px-8 lg:py-5" aria-labelledby="mockup-title">
+  return <section className="@container mx-auto max-w-[1510px] min-w-0" aria-labelledby="mockup-title">
     <input type="file" ref={input} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { const file = event.target.files[0]; event.target.value = ''; importFile(file, uploadIntent.current.role, uploadIntent.current.use); }} />
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div><p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-[#367c35]">Sayrab Design Studio</p><h1 id="mockup-title" className="text-2xl font-black tracking-tight text-[#10182b] sm:text-3xl">{mode === 'mockup' ? 'AI Mockup Generator' : mode === 'campaign' ? 'Campaign Studio' : `AI ${modes[mode].label} Generator`}</h1></div>
       <div className="flex flex-wrap items-center gap-2"><button type="button" className={button} onClick={() => setDialog({ type: 'history' })}><History size={16} /> History</button><button type="button" className={`${button} lg:hidden`} onClick={() => browseAssets(filter, true)}><Layers size={16} /> Library</button><button type="button" className={primary} onClick={clearDraft} disabled={Boolean(busy)}><Plus size={16} /> New design</button></div>
     </header>
-    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_338px] xl:grid-cols-[minmax(0,1fr)_390px] xl:gap-4">
+    <div className="grid min-w-0 items-start gap-3 @min-[760px]:grid-cols-[minmax(0,1fr)_300px] @min-[950px]:grid-cols-[minmax(0,1fr)_338px] @min-[1150px]:grid-cols-[minmax(0,1fr)_390px] @min-[1150px]:gap-4">
       <div className="min-w-0 space-y-3">
         <div ref={canvasArea} className="scroll-mt-24 rounded-2xl border border-[#e5e9e3] bg-white p-2 sm:p-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
@@ -446,7 +446,7 @@ function Studio({ owner, user }) {
         </form>
       </div>
 
-      <aside ref={library} tabIndex={-1} className="min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-[#dce5d9] bg-white shadow-sm lg:sticky lg:top-24" aria-label="Project inspector">
+      <aside ref={library} tabIndex={-1} className="min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-[#dce5d9] bg-white shadow-sm @min-[760px]:sticky @min-[760px]:top-24" aria-label="Project inspector">
         <div className="flex min-w-0 items-center justify-between gap-1.5 border-b border-[#e5e9e3] bg-[#f0f5ee] px-3 py-3 sm:px-4">
           <h2 className="flex items-center gap-2 text-sm font-black text-[#10182b]"><Layers size={16} className="shrink-0 text-[#367c35]" /> Studio library</h2>
           <button type="button" aria-pressed={panel === 'versions'} onClick={() => setPanel('versions')} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold ${panel === 'versions' ? 'border-[#367c35] bg-[#367c35] text-white' : 'border-[#dce5d9] bg-white text-[#367c35] hover:bg-[#e8f2e5]'}`}><History size={13} /> Versions{project ? ` (${project.revisions.length})` : ''}</button>

@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
+import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../utils/format';
 import { readCart, writeCart } from '../utils/cart';
+import { canAccessBrandWorkspace, getBrandWorkspaceRoute, instantQuotationPath } from '../utils/brandWorkspaceRoutes.mjs';
 
 // Operational Subcomponents
 import InstantQuotation from './InstantQuotation';
@@ -15,6 +16,7 @@ import FundraiserBulkOrdersView from '../components/FundraiserBulkOrdersView';
 import DashboardHeader from './dashboard/components/DashboardHeader';
 import DashboardSidebar from './dashboard/components/DashboardSidebar';
 import FundraiserOverviewView from './dashboard/components/FundraiserOverviewView';
+import BrandWorkspaceSummary from './dashboard/components/BrandWorkspaceSummary';
 import FundraiserCampaignsView from './dashboard/components/FundraiserCampaignsView';
 import FundraiserUploadsView from './dashboard/components/FundraiserUploadsView';
 import FundraiserFundraisingView from './dashboard/components/FundraiserFundraisingView';
@@ -30,21 +32,29 @@ import BuyerCartView from './dashboard/components/BuyerCartView';
 import BuyerTrackingView from './dashboard/components/BuyerTrackingView';
 import UserSettingsView from './dashboard/components/UserSettingsView';
 
+const BrandWorkspace = lazy(() => import('./BrandWorkspace'));
+const DesignStudio = lazy(() => import('./AiMockupGenerator'));
+
 export default function Dashboard() {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   // Navigation State & Role Isolation
-  const isFundraiser =
-    user?.role === 'fundraiser' || user?.role === 'manager' || user?.role === 'admin';
+  const canOpenWorkspace = canAccessBrandWorkspace(user);
+  const isFundraiser = canOpenWorkspace || user?.role === 'admin';
+  const workspaceRoute = getBrandWorkspaceRoute(location.pathname);
+  const workspaceOverview = workspaceRoute?.section === 'overview';
+  const workspaceSection = workspaceOverview ? null : workspaceRoute?.section;
+  const showDashboard = !workspaceSection && (!workspaceRoute || canOpenWorkspace);
 
-  const [activeTab, setActiveTab] = useState(() => {
+  const [selectedTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab');
     if (tabParam) return tabParam;
     return isFundraiser ? 'overview' : 'donor_overview';
   });
+  const activeTab = workspaceOverview ? 'overview' : selectedTab;
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Common Data States
@@ -381,8 +391,17 @@ export default function Dashboard() {
   }, [user, isFundraiser]);
 
   useEffect(() => {
-    loadInitialData();
-  }, [loadInitialData]);
+    if (showDashboard) loadInitialData();
+  }, [showDashboard, loadInitialData]);
+
+  function selectDashboardTab(tab) {
+    setActiveTab(tab);
+    if (workspaceRoute) navigate('/dashboard');
+  }
+
+  if (workspaceRoute && !canOpenWorkspace) {
+    return <Navigate to={user?.role === 'manufacturer' ? '/manufacturer' : '/dashboard'} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f9f5] flex flex-col text-[#10182b]">
@@ -393,25 +412,33 @@ export default function Dashboard() {
         isSidebarOpen={isSidebarOpen}
         setIsSidebarOpen={setIsSidebarOpen}
         unreadCount={2}
-        onOpenNotifications={() => setActiveTab(isFundraiser ? 'overview' : 'donor_notifications')}
-        onOpenCart={() => setActiveTab('buyer_cart')}
+        onOpenNotifications={() => selectDashboardTab(isFundraiser ? 'overview' : 'donor_notifications')}
+        onOpenCart={() => selectDashboardTab('buyer_cart')}
       />
 
       {/* Main Body with Sidebar & Content */}
       <div className="flex flex-1">
         {/* Navigation Sidebar */}
         <DashboardSidebar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          activeTab={workspaceSection ? `workspace-${workspaceSection}` : activeTab}
+          setActiveTab={selectDashboardTab}
           isSidebarOpen={isSidebarOpen}
           setIsSidebarOpen={setIsSidebarOpen}
           isFundraiser={isFundraiser}
+          canOpenWorkspace={canOpenWorkspace}
           logout={logout}
           cartCount={buyerCart.reduce((sum, item) => sum + (item.qty || 1), 0)}
         />
 
         {/* Content Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-hidden">
+        <main className={workspaceSection ? 'min-w-0 flex-1 p-3 sm:p-5 lg:p-7' : 'min-w-0 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-hidden'}>
+          {workspaceSection ? (
+            <Suspense fallback={<p role="status" className="p-6 text-sm text-[#64748b]">Opening Brand Workspace…</p>}>
+              {workspaceSection === 'design-studio' && <DesignStudio />}
+              {workspaceSection === 'instant-quotation' && <InstantQuotation inDashboard />}
+              {workspaceSection !== 'design-studio' && workspaceSection !== 'instant-quotation' && <BrandWorkspace route={workspaceRoute} />}
+            </Suspense>
+          ) : <>
           {/* ========================================================================= */}
           {/* FUNDRAISER TABS                                                           */}
           {/* ========================================================================= */}
@@ -421,8 +448,14 @@ export default function Dashboard() {
               stats={stats}
               campaigns={campaigns}
               donations={donations}
-              setActiveTab={setActiveTab}
-            />
+              setActiveTab={selectDashboardTab}
+            >
+              {canOpenWorkspace && <BrandWorkspaceSummary
+                key={user._id}
+                quoteCount={recentQuotations.length}
+                addressCount={user.savedAddresses?.length ?? 0}
+              />}
+            </FundraiserOverviewView>
           )}
 
           {activeTab === 'campaigns' && isFundraiser && (
@@ -476,7 +509,7 @@ export default function Dashboard() {
               }}
               onOpenChat={(quote) => setSelectedChatQuotation(quote)}
               onOpenProposal={(quote) => setSelectedProposalQuotation(quote)}
-              onNewQuotation={() => setActiveTab('instant_quotation')}
+              onNewQuotation={() => canOpenWorkspace ? navigate(instantQuotationPath) : setActiveTab('instant_quotation')}
             />
           )}
 
@@ -579,6 +612,7 @@ export default function Dashboard() {
               setUser={setUser}
             />
           )}
+          </>}
         </main>
       </div>
 

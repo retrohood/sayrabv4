@@ -13,6 +13,7 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { useCartCount } from '../../../utils/cart';
+import { canAccessBrandWorkspace } from '../../../utils/brandWorkspaceRoutes.mjs';
 
 export default function DashboardHeader({
   user,
@@ -24,7 +25,7 @@ export default function DashboardHeader({
   onOpenCart,
 }) {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const isFundraiser = user?.role === 'fundraiser' || user?.role === 'manager';
+  const isFundraiser = canAccessBrandWorkspace(user);
   const cartCount = useCartCount(user?._id);
 
   return (
@@ -35,8 +36,10 @@ export default function DashboardHeader({
           <button
             type="button"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="md:hidden p-2 rounded-xl text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] transition-colors cursor-pointer"
+            className="lg:hidden p-2 rounded-xl text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] transition-colors cursor-pointer"
             aria-label="Toggle navigation"
+            aria-expanded={isSidebarOpen}
+            aria-controls="dashboard-sidebar"
           >
             {isSidebarOpen ? <X size={22} /> : <Menu size={22} />}
           </button>

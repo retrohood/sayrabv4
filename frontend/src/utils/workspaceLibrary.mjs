@@ -1,6 +1,6 @@
 import { Fabric } from './fabric.mjs';
 
-export const workspaceLibraryPath = '/brand-workspace/library';
+export { workspaceLibraryPath } from './brandWorkspaceRoutes.mjs';
 export const libraryTypes = ['Fits', 'Fabrics', 'Trims', 'Labels', 'Packaging', 'Construction'];
 
 export function styleKey(value) {
