@@ -20,9 +20,11 @@ The import scope is the images already served under `frontend/public/labwearos/`
 
 On December 8, 2026, the MongoDB index and Cloudinary delivery URLs were verified for all 529 images. A local Chromium session decoded all 529 originals and loaded catalog cards from both Design Studio and Brand Workspace.
 
-## Git checkout and full catalog builds
+## Catalog metadata
 
-The Git checkout includes the application code. To populate the catalog, supply these approved runtime files separately in `frontend/src/data/` before running Vite.
+Design Studio and Brand Workspace fetch the catalog at runtime from `GET /api/catalog-media/metadata`. MongoDB stores the published metadata alongside the media index. Git-based frontend deployments use this endpoint automatically.
+
+In the local catalog export workspace, keep these inputs in `frontend/src/data/`:
 
 | Files | Contents |
 | --- | --- |
@@ -30,7 +32,14 @@ The Git checkout includes the application code. To populate the catalog, supply 
 | `labwearos-construction.js`, `labwearos-library.json`, `labwearos-materials.json` | Updated construction, category, and material records. Use the versions from the catalog export workspace. |
 | `labwearos-details.json`, `labwearos-fabric-options.json`, `labwearos-material-compatibility.json` | Additional library details, fabric colors, and picker assignments. |
 
-These files supply the card names, categories, and image paths. The MongoDB API provides the Cloudinary delivery URLs for those paths. For a Git-based deploy, place the metadata in the build workspace through your private build inputs. Keep catalog data, raw exports, and catalog images out of Git. A build without these inputs supports user-supplied assets and starts with an empty catalog.
+The files supply card names, categories, technical details, and logical image paths. Publish the snapshot after importing its images. Run these commands from the catalog export workspace using the database and Cloudinary cloud configured for the deployed API.
+
+```sh
+npm run catalog:metadata
+npm run catalog:metadata -- --apply
+```
+
+The first command inventories the snapshot locally. The second verifies every referenced image has a Cloudinary URL in MongoDB before publishing. It replaces the previous snapshot for that Cloudinary cloud in one MongoDB operation. Local development with the full files available uses those files directly.
 
 ## Backend environment
 

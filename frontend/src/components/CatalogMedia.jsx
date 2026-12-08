@@ -1,7 +1,17 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { loadCatalogMetadata } from '../utils/catalogMetadata';
 import {
   catalogMediaSnapshot, downloadCatalogMedia, isCatalogSource, loadCatalogMedia, resolveCatalogMedia, subscribeToCatalogMedia,
 } from '../utils/catalogMedia';
+
+export function CatalogStatus({ status }) {
+  if (status === 'ready') return null;
+  return <p role="status" className="rounded-lg bg-[#f4f7f3] px-3 py-2 text-xs text-[#475569]">
+    {status === 'unavailable' ? <>The catalog could not be loaded.{' '}
+      <button type="button" onClick={loadCatalogMetadata} className="font-semibold text-[#367c35] underline">Retry</button>
+    </> : 'Loading the catalog…'}
+  </p>;
+}
 
 function useCatalogIndex(source) {
   const images = useSyncExternalStore(subscribeToCatalogMedia, catalogMediaSnapshot);

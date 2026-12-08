@@ -1,5 +1,4 @@
 import { Box, Layers, Palette, Ruler, Scissors, Shirt, UserRound } from 'lucide-react';
-import { catalog, materials, construction, catalogDetails, fabricOptions } from './catalogMetadata';
 import { buildWorkspaceLibrary, styleKey } from './workspaceLibrary.mjs';
 
 const materialCards = (items) => items.map(([id, group, name, image]) => ({ id, group, name, image }));
@@ -15,41 +14,40 @@ export const libraryCategories = [
   { key: 'avatar', label: 'Avatars', icon: UserRound },
 ];
 
-const records = buildWorkspaceLibrary({
-  fabrics: materialCards(materials.fabrics),
-  trims: materialCards(materials.trims),
-  construction,
-}, catalogDetails, materials.explicitProductUses, catalog.styles, fabricOptions);
-
 const featuredGarments = [
   'Bomber Jacket Regular', 'T-Shirt Regular', 'Track Jacket Raglan', 'Hoodie Regular',
 ].map(styleKey);
 
-const garments = catalog.styles.filter(({ image }) => image).map(({ name, image, category }) => ({
-  id: `studio-base-${styleKey(name)}`, name, image, category, role: 'base', catalog: true,
-}));
+export function buildStudioCatalog({ catalog, materials, construction, catalogDetails, fabricOptions }) {
+  const records = buildWorkspaceLibrary({
+    fabrics: materialCards(materials.fabrics),
+    trims: materialCards(materials.trims),
+    construction,
+  }, catalogDetails, materials.explicitProductUses, catalog.styles, fabricOptions);
+  const garments = catalog.styles.filter(({ image }) => image).map(({ name, image, category }) => ({
+    id: `studio-base-${styleKey(name)}`, name, image, category, role: 'base', catalog: true,
+  }));
 
-export const studioCatalog = [
-  ...catalog.exampleProducts.filter(({ images }) => images?.front).map(({ id, name, images }) => ({
-    id: `studio-example-${id}`, name, image: images.front, backImage: images.back,
-    category: 'Workspace example', role: 'base', catalog: true,
-  })),
-  ...featuredGarments.flatMap((key) => garments.filter(({ name }) => styleKey(name) === key)),
-  ...garments.filter(({ name }) => !featuredGarments.includes(styleKey(name))),
-  ...Array.from(records.values()).filter(({ type }) => Object.hasOwn(roles, type)).map((record) => ({
-    ...record,
-    role: roles[record.type],
-    catalog: true,
-    image: record.image || record.measurementCards?.flatMap(({ images = [] }) => images)[0]?.src,
-  })),
-];
+  return [
+    ...catalog.exampleProducts.filter(({ images }) => images?.front).map(({ id, name, images }) => ({
+      id: `studio-example-${id}`, name, image: images.front, backImage: images.back,
+      category: 'Workspace example', role: 'base', catalog: true,
+    })),
+    ...featuredGarments.flatMap((key) => garments.filter(({ name }) => styleKey(name) === key)),
+    ...garments.filter(({ name }) => !featuredGarments.includes(styleKey(name))),
+    ...Array.from(records.values()).filter(({ type }) => Object.hasOwn(roles, type)).map((record) => ({
+      ...record,
+      role: roles[record.type],
+      catalog: true,
+      image: record.image || record.measurementCards?.flatMap(({ images = [] }) => images)[0]?.src,
+    })),
+  ];
+}
 
 export const specSections = { fit: 'fits', construction: 'construction', trim: 'trims', fabric: 'fabrics' };
-export const studioCatalogById = new Map(studioCatalog.map((asset) => [asset.id, asset]));
-
-export function techPackCatalogItem(selection) {
-  const asset = studioCatalogById.get(selection.id);
+export function techPackCatalogItem(selection, studioCatalog) {
   if (selection.role === 'fit') {
+    const asset = studioCatalog.find(({ id }) => id === selection.id);
     return { id: selection.id, assetId: selection.id, name: selection.name, unit: asset?.unit || 'cm', cards: asset?.measurementCards || [] };
   }
   return { assetId: selection.id, name: selection.name };

@@ -1,4 +1,4 @@
-import { CatalogImage } from '../components/CatalogMedia';
+import { CatalogImage, CatalogStatus } from '../components/CatalogMedia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useMatch, useNavigate } from 'react-router-dom';
 import {
@@ -14,10 +14,7 @@ import WorkspaceProductWorkflow, { imageTypes, ProductCatalog } from '../compone
 import { WorkflowSections } from '../components/WorkspaceProductSections';
 import WorkspaceProductReadiness from '../components/WorkspaceProductReadiness';
 import { getWorkflow, newWorkflow, productImage, productWorkspacePath, standardSizes, withWorkflow } from '../utils/productWorkflow.mjs';
-import {
-  catalog as importedCatalog, libraryIndex as importedLibraryIndex, materials as importedMaterials,
-  construction as importedConstruction, catalogDetails, fabricOptions, materialCompatibility,
-} from '../utils/catalogMetadata';
+import { useCatalogMetadata } from '../utils/catalogMetadata';
 import { buildMaterialPickers, buildWorkspaceLibrary, styleKey, workspaceLibraryPath } from '../utils/workspaceLibrary.mjs';
 
 const navItems = [
@@ -63,25 +60,29 @@ const exampleMaterialImages = {
 };
 
 const normalizeAssetName = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const catalogAssets = {
-  fabrics: importedMaterials.fabrics.map(([id, group, name, image]) => ({ id, group, name, image: image || exampleMaterialImages.fabrics[normalizeAssetName(name)] })),
-  trims: importedMaterials.trims.map(([id, group, name, image]) => ({ id, group, name, image: image || exampleMaterialImages.trims[normalizeAssetName(name)] })),
-  labels: labelTemplates,
-  washFinishes: washFinishOptions,
-  construction: importedConstruction,
-  packaging: importedMaterials.packaging.map(([id, group, name, image]) => ({ id, group, name, image })),
-};
-const workspaceLibrary = buildWorkspaceLibrary(
-  catalogAssets, catalogDetails, importedMaterials.explicitProductUses, importedCatalog.styles, fabricOptions, materialCompatibility.fabricHubs,
-);
-const materialPickers = buildMaterialPickers(materialCompatibility, workspaceLibrary);
-const productCatalog = {
-  ...catalogAssets,
-  fabrics: [...workspaceLibrary.values()].filter((asset) => asset.type === 'Fabrics'),
-  trims: catalogAssets.trims.map((asset) => workspaceLibrary.get(asset.id) || asset),
-  construction: catalogAssets.construction.map((asset) => workspaceLibrary.get(asset.id) || asset),
-  fits: [...workspaceLibrary.values()].filter((asset) => asset.type === 'Fits' && asset.coverage === 'detail'),
-};
+function buildProductCatalog({ catalog, materials, construction, catalogDetails, fabricOptions, materialCompatibility }) {
+  const catalogAssets = {
+    fabrics: materials.fabrics.map(([id, group, name, image]) => ({ id, group, name, image: image || exampleMaterialImages.fabrics[normalizeAssetName(name)] })),
+    trims: materials.trims.map(([id, group, name, image]) => ({ id, group, name, image: image || exampleMaterialImages.trims[normalizeAssetName(name)] })),
+    labels: labelTemplates,
+    washFinishes: washFinishOptions,
+    construction,
+    packaging: materials.packaging.map(([id, group, name, image]) => ({ id, group, name, image })),
+  };
+  const workspaceLibrary = buildWorkspaceLibrary(
+    catalogAssets, catalogDetails, materials.explicitProductUses, catalog.styles, fabricOptions, materialCompatibility.fabricHubs,
+  );
+  const materialPickers = buildMaterialPickers(materialCompatibility, workspaceLibrary);
+  const records = [...workspaceLibrary.values()];
+  const productCatalog = {
+    ...catalogAssets,
+    fabrics: records.filter((asset) => asset.type === 'Fabrics'),
+    trims: catalogAssets.trims.map((asset) => workspaceLibrary.get(asset.id) || asset),
+    construction: catalogAssets.construction.map((asset) => workspaceLibrary.get(asset.id) || asset),
+    fits: records.filter((asset) => asset.type === 'Fits' && asset.coverage === 'detail'),
+  };
+  return { workspaceLibrary, materialPickers, productCatalog };
+}
 
 const toList = (value) => Array.isArray(value) ? value : [];
 const safeDate = (value) => value ? new Date(value).toLocaleDateString() : '—';
@@ -118,6 +119,9 @@ function EmptyState({ icon: Icon = Package, title, description, action }) {
 export default function BrandWorkspace() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { metadata, status: catalogStatus } = useCatalogMetadata();
+  const { styles, exampleProducts: examples } = metadata.catalog;
+  const { workspaceLibrary, materialPickers, productCatalog } = useMemo(() => buildProductCatalog(metadata), [metadata]);
   const libraryRoute = useMatch(`${workspaceLibraryPath}/:assetId?`);
   const productRoute = useMatch(`${productWorkspacePath}/:draftId?`);
   const productPage = productRoute?.params.draftId;
@@ -184,15 +188,15 @@ export default function BrandWorkspace() {
 
   useEffect(() => { refreshWorkspace(); }, [refreshWorkspace]);
 
-  const sampleAssets = useMemo(() => importedCatalog.exampleProducts.flatMap((product) =>
+  const sampleAssets = useMemo(() => examples.flatMap((product) =>
     Object.entries(product.images).map(([name, url]) => ({ name: name.replaceAll('-', ' '), url, group: product.name }))
-  ), []);
+  ), [examples]);
   const ownedAssets = useMemo(() => uploads.map((upload) => ({ name: upload.name, url: upload.url, group: 'Your uploads', id: upload._id })), [uploads]);
   const libraryAssets = useMemo(() => [
-    ...importedCatalog.styles.map((style) => ({ name: style.name, url: style.image, group: style.category })),
+    ...styles.map((style) => ({ name: style.name, url: style.image, group: style.category })),
     ...sampleAssets,
     ...ownedAssets,
-  ], [ownedAssets, sampleAssets]);
+  ], [ownedAssets, sampleAssets, styles]);
 
   function showProducts(tab = 'my') {
     setSelectedArea('products');
@@ -350,7 +354,7 @@ export default function BrandWorkspace() {
   const statCards = [
     { label: 'Your products', value: products.length, icon: Shirt },
     { label: 'Quotes requested', value: quotes.length, icon: FileText },
-    { label: 'Catalog styles', value: importedCatalog.styles.length, icon: Layers },
+    { label: 'Catalog styles', value: styles.length, icon: Layers },
     { label: 'Saved addresses', value: addresses.length, icon: Truck },
   ];
 
@@ -411,7 +415,7 @@ export default function BrandWorkspace() {
             {notice && <div role="status" className="flex items-center justify-between rounded-xl border border-[#89ca2e]/40 bg-[#89ca2e]/10 px-4 py-3 text-xs font-bold text-[#367c35]">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={15} /></button></div>}
             {loadError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">{loadError}</div>}
             {activeArea === 'overview' && (
-              <OverviewView stats={statCards} loading={loading} products={products} onGo={setActiveArea} onNew={() => showProducts('catalog')} />
+              <OverviewView stats={statCards} loading={loading} products={products} examples={examples} onGo={setActiveArea} onNew={() => showProducts('catalog')} />
             )}
             {activeArea === 'products' && (
               activeProduct ? <WorkspaceProductWorkflow
@@ -428,10 +432,12 @@ export default function BrandWorkspace() {
               </div> : <GuidedProducts
                 tab={productPage === 'new' ? 'catalog' : productTab === 'builder' ? 'my' : productTab}
                 show={showProducts} products={products} loading={loading} uploads={uploads}
-                choose={openStyleEditor} examples={importedCatalog.exampleProducts}
+                choose={openStyleEditor} examples={examples} styles={styles}
               />
             )}
-            {activeArea === 'library' && <LibraryView assetId={libraryRoute?.params.assetId} assets={libraryAssets} query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(editor)} onDeleteUpload={deleteUpload} />}
+            {activeArea === 'library' && <LibraryView assetId={libraryRoute?.params.assetId} assets={libraryAssets}
+              catalog={workspaceLibrary} sourceIndex={metadata.libraryIndex.categories} examples={examples} catalogStatus={catalogStatus}
+              query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(editor)} onDeleteUpload={deleteUpload} />}
             {activeArea === 'procurement' && <ProcurementView tab={procurementTab} setTab={setProcurementTab} quotes={quotes} orders={orders} loading={loading} onChat={setChatQuotation} />}
             {activeArea === 'messages' && <MessagesView quotes={quotes} loading={loading} onChat={setChatQuotation} />}
             {activeArea === 'settings' && <SettingsView user={user} addresses={addresses} />}
@@ -443,8 +449,7 @@ export default function BrandWorkspace() {
   );
 }
 
-function OverviewView({ stats, loading, products, onGo, onNew }) {
-  const examples = importedCatalog.exampleProducts;
+function OverviewView({ stats, loading, products, examples, onGo, onNew }) {
   return (
     <>
       <SectionTitle eyebrow="Your apparel operations" title="From product idea to production" description="Build tech packs, organize product references, and follow real quote requests through Sayrab." action={<button onClick={onNew} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-xs font-black text-white hover:bg-[#2f6a2f]"><Plus size={16} /> Create product</button>} />
@@ -509,7 +514,7 @@ function editableProduct(product) {
   };
 }
 
-function GuidedProducts({ tab, show, products, loading, uploads, choose, examples }) {
+function GuidedProducts({ tab, show, products, loading, uploads, choose, examples, styles }) {
   return <>
     <SectionTitle eyebrow="Product studio" title="Products and tech packs"
       action={<button type="button" onClick={() => show('catalog')} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-sm font-bold text-white"><Plus size={16} /> New product</button>} />
@@ -517,7 +522,7 @@ function GuidedProducts({ tab, show, products, loading, uploads, choose, example
       {[['my', 'My products'], ['examples', 'Examples'], ['catalog', 'Style catalog']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined}
         onClick={() => show(id)} className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === id ? 'bg-[#10182b] text-white' : 'hover:bg-[#f3f6ef]'}`}>{label}</button>)}
     </nav>
-    {tab === 'catalog' && <ProductCatalog styles={importedCatalog.styles} choose={choose} />}
+    {tab === 'catalog' && <ProductCatalog styles={styles} choose={choose} />}
     {tab === 'examples' && <div className="grid gap-4 xl:grid-cols-2">
       {examples.map((item) => <ExampleProductCard key={item.id} item={item} onDuplicate={() => choose({ name: item.category, category: item.category, image: item.images.front }, item)} />)}
     </div>}
@@ -583,9 +588,9 @@ function TrimPreview({ group = '', compact = false }) {
   return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="12" width="30" height="16" rx="7" fill="#c6cbc7" stroke="#69736e" strokeWidth="2"/><path d="M9 16h22M9 20h22M9 24h22" stroke="#eef0ed" strokeWidth="1.5"/></svg>;
 }
 
-function libraryExampleReferences(item) {
+function libraryExampleReferences(item, examples) {
   const type = item.type.toLowerCase();
-  return importedCatalog.exampleProducts.filter((example) =>
+  return examples.filter((example) =>
     toList(example[type]).some((name) => normalizeAssetName(name) === normalizeAssetName(item.name))
   );
 }
@@ -594,18 +599,18 @@ function renderLibraryPreview(item) {
   return <AssetPreview asset={item} type={item.type.toLowerCase()} fill />;
 }
 
-function LibraryView({ assetId, assets, query, setQuery, uploading, uploadAsset, onUseAsset, hasOpenDraft, onDeleteUpload }) {
+function LibraryView({ assetId, assets, catalog, sourceIndex, examples, catalogStatus, query, setQuery, uploading, uploadAsset, onUseAsset, hasOpenDraft, onDeleteUpload }) {
   const [view, setView] = useState('templates');
   const filtered = assets.filter((asset) => (asset.name + ' ' + asset.group).toLowerCase().includes(query.toLowerCase()));
-  const catalog = <WorkspaceTemplateLibrary
+  const templates = catalogStatus === 'ready' ? <WorkspaceTemplateLibrary
     assetId={assetId}
-    catalog={workspaceLibrary}
-    sourceIndex={importedLibraryIndex.categories}
+    catalog={catalog}
+    sourceIndex={sourceIndex}
     renderPreview={renderLibraryPreview}
-    getReferences={libraryExampleReferences}
-  />;
+    getReferences={(item) => libraryExampleReferences(item, examples)}
+  /> : <CatalogStatus status={catalogStatus} />;
 
-  if (assetId) return catalog;
+  if (assetId) return templates;
 
   const tabClass = (id) => 'rounded-xl px-4 py-2.5 text-sm font-bold ' + (view === id ? 'bg-[#10182b] text-white' : 'text-[#64748b] hover:bg-[#f7f9f5]');
   return <>
@@ -619,7 +624,7 @@ function LibraryView({ assetId, assets, query, setQuery, uploading, uploadAsset,
         <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={uploadAsset} />
       </label>
     </div>
-    {view === 'templates' ? catalog : <>
+    {view === 'templates' ? templates : <>
       <SectionTitle title="Local files" description="Browse garment references and uploaded images." />
     <div className="flex items-center gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-3"><Search size={16} className="ml-2 text-[#94a3b8]"/><input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search products, materials, trims, labels…" className="w-full bg-transparent py-2 text-xs outline-none"/><span className="shrink-0 rounded-lg bg-[#f7f9f5] px-2 py-1 text-[10px] font-black text-[#64748b]">{filtered.length} files</span></div>
     <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">{filtered.map((asset,index)=><article key={`${asset.url}-${index}`} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><div className="flex aspect-square items-center justify-center bg-[#f7f9f5] p-3"><CatalogImage src={asset.url} alt={asset.name} loading="lazy" className="h-full w-full object-contain" /></div><div className="p-3"><p className="truncate text-[11px] font-black capitalize text-[#10182b]">{asset.name}</p><p className="mt-1 truncate text-[9px] font-bold uppercase tracking-wider text-[#64748b]">{asset.group}</p><div className="mt-3 flex flex-wrap gap-3">{hasOpenDraft && <button onClick={()=>onUseAsset(asset)} className="text-[10px] font-black text-[#367c35]">Add to open draft</button>}{asset.id && <button onClick={()=>onDeleteUpload(asset)} className="text-[10px] font-black text-red-600">Delete upload</button>}</div></div></article>)}</div>

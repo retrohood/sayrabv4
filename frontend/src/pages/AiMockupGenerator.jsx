@@ -1,5 +1,5 @@
 import { CatalogImage } from '../components/CatalogMedia';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, Brush, Check, ChevronDown, Download, Eraser, Eye, EyeOff, FileText, History,
@@ -12,7 +12,8 @@ import StudioLibrary, { StudioAssetDetails } from '../components/StudioLibrary';
 import { useAuth } from '../context/AuthContext';
 import { isFundraiserUser } from '../utils/format';
 import { newWorkflow, productWorkspacePath, withSection } from '../utils/productWorkflow.mjs';
-import { libraryCategories, specSections, studioCatalog, techPackCatalogItem } from '../utils/mockupCatalog.mjs';
+import { buildStudioCatalog, libraryCategories, specSections, techPackCatalogItem } from '../utils/mockupCatalog.mjs';
+import { useCatalogMetadata } from '../utils/catalogMetadata';
 import {
   combineMockupViews, compactImage, compositeImage, downloadImage, downloadTurntable, graphicStyles, logoStyles, modes, newDraft,
   newStudio, readStudio, readUpload, removeWhiteBackground, saveStudio, splitImage, styles,
@@ -74,6 +75,8 @@ export default function AiMockupGenerator() {
 
 function Studio({ owner, user }) {
   const navigate = useNavigate();
+  const { metadata, status: catalogStatus } = useCatalogMetadata();
+  const studioCatalog = useMemo(() => buildStudioCatalog(metadata), [metadata]);
   const [studio, setStudio] = useState(null);
   const [configured, setConfigured] = useState(null);
   const [error, setError] = useState('');
@@ -359,7 +362,7 @@ function Studio({ owner, user }) {
         previewImages: [front, back].filter(Boolean), brandSpec: { workflow: { ...newWorkflow(front, back), mockupStudioSource: { projectId: project.id, revisionId: revision.id } } },
       };
       for (const [role, section] of Object.entries(specSections)) {
-        const selections = specs.filter((item) => item.role === role).map(techPackCatalogItem);
+        const selections = specs.filter((item) => item.role === role).map((item) => techPackCatalogItem(item, studioCatalog));
         if (selections.length) techPack = withSection(techPack, section, selections);
       }
       const { data } = await api.post('/techpacks', techPack);
@@ -458,7 +461,7 @@ function Studio({ owner, user }) {
           {draft.layers.length > 0 && <div className="mb-4 border-b border-[#e5e9e3] pb-3"><h2 className="mb-2 text-xs font-black text-[#10182b]">Placement layers · {draft.layers.length}</h2>{draft.layers.map((layer) => <div key={layer.id} className={`mb-1 flex items-center gap-1 rounded-xl border p-1.5 ${layerId === layer.id ? 'border-[#367c35] bg-[#f0f7ed]' : 'border-[#e5e9e3]'}`}><button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-bold" onClick={() => setLayerId(layer.id)}><CatalogImage src={layer.image} alt="" className="size-8 rounded object-cover"/><span className="truncate">{layer.name}</span></button><button type="button" className="p-1.5" aria-label={layer.hidden ? 'Show layer' : 'Hide layer'} onClick={() => updateLayer({ ...layer, hidden: !layer.hidden })}>{layer.hidden ? <EyeOff size={15} /> : <Eye size={15} />}</button><button type="button" className="p-1.5" aria-label="Remove layer" onClick={() => updateDraft({ layers: draft.layers.filter((item) => item.id !== layer.id) })}><X size={15} /></button></div>)}</div>}
           <h2 className="text-sm font-black text-[#10182b]">{project?.title || 'Design versions'}</h2>
           {project ? <div className="mt-3 grid gap-2">{project.revisions.map((item, index) => ({ item, index })).reverse().map(({ item, index }) => <button type="button" key={item.id} onClick={() => chooseVersion(project, item)} disabled={Boolean(busy)} aria-pressed={item.id === revision.id} className={`flex items-center gap-2 rounded-xl border p-2 text-left ${item.id === revision.id ? 'border-[#367c35] bg-[#eef7eb]' : 'border-[#e5e9e3] hover:bg-[#f7f9f5]'}`}><CatalogImage src={item.image} alt="" className="size-11 shrink-0 rounded-lg bg-white object-cover" /><span className="min-w-0"><span className="block text-xs font-black">{revisionTag(index)}{item.id === revision.id ? ' · Active' : ''}</span><span className="mt-0.5 block truncate text-xs text-[#64748b]">{item.prompt || 'Starting image'}</span></span></button>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-[#dce5d9] p-3 text-sm leading-6 text-[#64748b]">Start with a prompt or image. Your original and later versions will appear here.</p>}
-        </div> : <StudioLibrary key={filter} category={filter} assets={allAssets} selected={[...specs.map(({ id }) => id), ...draft.refs.map(({ id }) => id)]} onSelect={pickAsset} onUpload={() => selectUpload(filter, 'library')} />}
+        </div> : <StudioLibrary key={filter} category={filter} assets={allAssets} catalogStatus={catalogStatus} selected={[...specs.map(({ id }) => id), ...draft.refs.map(({ id }) => id)]} onSelect={pickAsset} onUpload={() => selectUpload(filter, 'library')} />}
         <div className="border-t border-[#e5e9e3] bg-[#f7f9f5] px-3 py-2.5 text-[11px] text-[#64748b] sm:px-4">Designs and drafts are saved on this device.</div>
       </aside>
     </div>

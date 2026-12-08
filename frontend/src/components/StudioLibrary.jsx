@@ -1,9 +1,10 @@
-import { CatalogImage } from './CatalogMedia';
+import { CatalogImage, CatalogStatus } from './CatalogMedia';
 import { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, Search, Upload } from 'lucide-react';
 import { libraryCategories } from '../utils/mockupCatalog.mjs';
 
 const personalCategories = ['base', 'fabric', 'graphic', 'avatar'];
+const catalogCategories = ['base', 'fit', 'construction', 'trim', 'fabric'];
 
 export function StudioAssetImage({ asset, thumbnail, className = '' }) {
   const [failed, setFailed] = useState(false);
@@ -45,13 +46,14 @@ function AssetCard({ asset, selected, onSelect }) {
   </button>;
 }
 
-export default function StudioLibrary({ category, assets, selected, onSelect, onUpload }) {
+export default function StudioLibrary({ category, assets, catalogStatus, selected, onSelect, onUpload }) {
   const [query, setQuery] = useState('');
   const [source, setSource] = useState('all');
   const [visible, setVisible] = useState(24);
   const scrollArea = useRef(null);
   const active = libraryCategories.find(({ key }) => key === category) || libraryCategories[0];
   const personal = personalCategories.includes(category);
+  const waitingForCatalog = catalogCategories.includes(category) && source !== 'personal' && catalogStatus !== 'ready';
   const needle = query.trim().toLowerCase();
   const cards = assets.filter((asset) => asset.role === category
     && (source === 'all' || (source === 'catalog') === Boolean(asset.catalog))
@@ -71,8 +73,9 @@ export default function StudioLibrary({ category, assets, selected, onSelect, on
       {personal && <div aria-label="Asset source" className="mt-2.5 flex flex-wrap gap-1">{[['all', 'All'], ['catalog', 'Catalog'], ['personal', 'My assets']].map(([key, title]) => <button type="button" aria-pressed={source === key} key={key} onClick={() => { setSource(key); setVisible(24); }} className={`rounded-md px-2.5 py-1.5 text-[11px] font-bold ${source === key ? 'bg-[#e8f2e5] text-[#285f31]' : 'text-[#53675b] hover:bg-[#f4f7f2]'}`}>{title}</button>)}</div>}
     </div>
     <div ref={scrollArea} className="max-h-[min(490px,54svh)] overflow-y-auto overscroll-contain px-3 pb-3 sm:px-4" aria-label={`${active.label} results`}>
+      {waitingForCatalog && <CatalogStatus status={catalogStatus} />}
       {cards.length ? <div className="grid grid-cols-2 gap-2">{cards.slice(0, visible).map((asset) => <AssetCard key={asset.id} asset={asset} selected={selected.includes(asset.id)} onSelect={onSelect} />)}</div>
-        : <p className="rounded-xl border border-dashed border-[#dce5d9] bg-[#f7f9f5] p-4 text-xs leading-5 text-[#53675b]">{needle ? 'No assets match this search.' : `There are no ${active.label.toLowerCase()} in this collection yet.`}</p>}
+        : !waitingForCatalog && <p className="rounded-xl border border-dashed border-[#dce5d9] bg-[#f7f9f5] p-4 text-xs leading-5 text-[#53675b]">{needle ? 'No assets match this search.' : `There are no ${active.label.toLowerCase()} in this collection yet.`}</p>}
       {cards.length > visible && <button type="button" className="mt-3 w-full rounded-lg border border-[#dce5d9] px-3 py-2 text-xs font-bold text-[#367c35] hover:bg-[#f1f7ee]" onClick={() => setVisible((current) => current + 24)}>Show more {active.label.toLowerCase()}</button>}
     </div>
   </div>;
