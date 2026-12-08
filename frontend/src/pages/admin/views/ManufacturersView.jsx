@@ -1,3 +1,4 @@
+import { CatalogImage } from '../../../components/CatalogMedia';
 import { useState, useEffect } from 'react';
 import {
   Factory,
@@ -396,7 +397,7 @@ export default function ManufacturersView({
                   {/* Preview Image */}
                   <div className="h-40 w-full rounded-xl overflow-hidden bg-[#f7f9f5] border border-[#e5e9e3] mb-3 relative group">
                     {tp.previewImages && tp.previewImages[0] ? (
-                      <img
+                      <CatalogImage
                         src={tp.previewImages[0]}
                         alt=""
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -699,7 +700,7 @@ export default function ManufacturersView({
               {selectedTechpack.previewImages && (
                 <div className="grid grid-cols-2 gap-2">
                   {selectedTechpack.previewImages.map((img, i) => (
-                    <img
+                    <CatalogImage
                       key={i}
                       src={img}
                       alt=""

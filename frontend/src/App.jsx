@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import Layout from './components/Layout';
@@ -20,6 +21,9 @@ import AdminPortal from './pages/admin/AdminPortal';
 import ManufacturerPortal from './pages/manufacturer/ManufacturerPortal';
 import InstantQuotation from './pages/InstantQuotation';
 import BrandWorkspace from './pages/BrandWorkspace';
+
+const AiMockupGenerator = lazy(() => import('./pages/AiMockupGenerator'));
+const SharedDesign = lazy(() => import('./pages/SharedDesign'));
 
 export default function App() {
   return (
@@ -50,6 +54,8 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/instant-quotation" element={<InstantQuotation />} />
             <Route path="/quotation" element={<InstantQuotation />} />
+            <Route path="/ai-mockup-generator" element={<Suspense fallback={<div className="p-12 text-center text-sm text-[#64748b]">Opening the design studio…</div>}><AiMockupGenerator /></Suspense>} />
+            <Route path="/design-preview/:token" element={<Suspense fallback={<div className="p-12 text-center text-sm text-[#64748b]">Opening the shared design…</div>}><SharedDesign /></Suspense>} />
             <Route
               path="/brand-workspace/*"
               element={

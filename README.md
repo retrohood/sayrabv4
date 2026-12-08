@@ -32,6 +32,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the planned customer app, c
 
 The signed-in LabwearOS catalog and its two example tech packs are bundled under `frontend/public/labwearos/`. Imported account examples are labeled as references and are not Sayrab orders or live quotations. The capture scope and account state are recorded in `frontend/src/data/labwearos-import.json` and `frontend/public/labwearos/IMPORT-NOTES.txt`.
 
+For cloud delivery, run the catalog inventory and use the import and verification workflow in [Cloudinary and MongoDB catalog deployment](docs/cloudinary-catalog-deployment.md).
+
 ### Capturing the LabwearOS library
 
 The current workspace includes 61 captured fabric entries, 36 trims, 139 construction options, two packaging options, and the source category index. The product builder shows source IDs, family groups, explicit source-label usage, and matches found in the two captured example tech packs. It leaves compatibility unassigned where the source did not state a relationship.

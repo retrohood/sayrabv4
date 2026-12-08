@@ -9,6 +9,7 @@
     "dev:client": "npm run dev --prefix frontend",
     "build": "npm run build --prefix frontend",
     "seed": "npm run seed --prefix backend",
+    "catalog:media": "node backend/scripts/catalog-media.mjs",
     "labwearos:export": "node scripts/labwearos-library-export.mjs",
     "labwearos:install-browser": "playwright install chromium",
     "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend",

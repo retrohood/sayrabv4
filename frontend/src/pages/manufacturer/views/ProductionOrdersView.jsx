@@ -1,3 +1,4 @@
+import { CatalogImage } from '../../../components/CatalogMedia';
 import { useState } from 'react';
 import {
   Package,
@@ -300,7 +301,7 @@ export default function ProductionOrdersView({ orders = [], onRefresh }) {
                     >
                       {techPackImg ? (
                         <>
-                          <img src={techPackImg} alt="Tech Pack" className="w-full h-full object-contain p-1" />
+                          <CatalogImage src={techPackImg} alt="Tech Pack" className="w-full h-full object-contain p-1" />
                           <div className="absolute inset-0 bg-[#10182b]/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition">
                             <Maximize2 className="w-3.5 h-3.5" />
                           </div>
@@ -423,7 +424,7 @@ export default function ProductionOrdersView({ orders = [], onRefresh }) {
             </button>
             <h4 className="text-xs font-bold text-[#64748b] uppercase mb-3">Tech Pack Detailed Drawing</h4>
             <div className="max-h-[75vh] overflow-auto flex items-center justify-center bg-[#f7f9f5] rounded-2xl p-2 border border-[#e5e9e3]">
-              <img src={techpackModalImage} alt="Tech Pack" className="max-h-[70vh] object-contain rounded-xl" />
+              <CatalogImage src={techpackModalImage} alt="Tech Pack" className="max-h-[70vh] object-contain rounded-xl" />
             </div>
           </div>
         </div>

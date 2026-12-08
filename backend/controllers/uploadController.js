@@ -49,6 +49,8 @@ export const getMyUploads = async (req, res) => {
 export const deleteUpload = async (req, res) => {
   try {
     if (!isDatabaseConnected(mongoose)) {
+      const owned = inMemoryDB.uploads.find({ owner: req.user._id }).some((file) => file._id === req.params.id);
+      if (!owned) return res.status(404).json({ message: 'Upload not found' });
       const success = inMemoryDB.uploads.delete(req.params.id);
       if (!success) {
         return res.status(404).json({ message: 'Upload not found' });

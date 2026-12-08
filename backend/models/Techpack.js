@@ -8,6 +8,7 @@ const techpackSchema = new mongoose.Schema(
     design: { type: mongoose.Schema.Types.ObjectId, ref: 'Design' },
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
     designer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    workspaceCreationKey: { type: String, select: false },
     version: { type: String, default: '1.0' },
     collectionName: { type: String, trim: true, default: 'Untitled Collection' },
     category: { type: String, trim: true, default: '' },
@@ -42,5 +43,9 @@ const techpackSchema = new mongoose.Schema(
 );
 
 techpackSchema.index({ status: 1, createdAt: -1 });
+techpackSchema.index({ designer: 1, workspaceCreationKey: 1 }, {
+  unique: true,
+  partialFilterExpression: { workspaceCreationKey: { $type: 'string' } },
+});
 
 export default mongoose.model('Techpack', techpackSchema);

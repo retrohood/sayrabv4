@@ -4,3 +4,21 @@ dist/
 *.log
 .DS_Store
 uploads/
+frontend/src/data/labwearos-detail-report.json
+frontend/src/data/labwearos-detail-report-*.json
+frontend/src/data/labwearos-detail-preview.json
+frontend/src/data/labwearos-detail-preview-*.json
+frontend/src/data/labwearos-detail-index.json
+frontend/src/data/labwearos-diagram-report.json
+frontend/src/data/labwearos-detail*.json*.tmp
+frontend/src/data/labwearos-diagram-report.json*.tmp
+frontend/src/data/labwearos-material-compatibility.json*.tmp
+# Local catalog exports
+/frontend/public/labwearos/library/
+/frontend/src/data/labwearos-details.json
+/frontend/src/data/labwearos-fabric-options.json
+/frontend/src/data/labwearos-full-library.json
+/frontend/src/data/labwearos-material-compatibility.json
+/labwearos-image-export-fix.patch
+/sayrab-product-builder.patch
+/sayrabv4-labwearos.bundle

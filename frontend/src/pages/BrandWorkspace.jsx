@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { CatalogImage } from '../components/CatalogMedia';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useMatch, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, ChevronLeft, Copy, DollarSign, FileText,
-  ImagePlus, LayoutDashboard, Layers, Library, MessageSquare, Package,
-  Plus, RotateCcw, Ruler, Save, Search, Settings, Shirt, Sparkles, Truck, Upload, X,
+  LayoutDashboard, Layers, Library, MessageSquare, Package,
+  Plus, RotateCcw, Search, Settings, Shirt, Sparkles, Truck, Upload, X,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import QuotationChatModal from '../components/QuotationChatModal';
+import WorkspaceTemplateLibrary from '../components/WorkspaceTemplateLibrary';
+import WorkspaceProductWorkflow, { imageTypes, ProductCatalog } from '../components/WorkspaceProductWorkflow';
+import { WorkflowSections } from '../components/WorkspaceProductSections';
+import WorkspaceProductReadiness from '../components/WorkspaceProductReadiness';
+import { getWorkflow, newWorkflow, productImage, productWorkspacePath, standardSizes, withWorkflow } from '../utils/productWorkflow.mjs';
 import importedCatalog from '../data/labwearos-import.json';
 import importedLibraryIndex from '../data/labwearos-library.json';
 import importedMaterials from '../data/labwearos-materials.json';
 import importedConstruction from '../data/labwearos-construction.js';
+import { catalogDetails, fabricOptions, materialCompatibility } from '../utils/catalogMetadata';
+import { buildMaterialPickers, buildWorkspaceLibrary, styleKey, workspaceLibraryPath } from '../utils/workspaceLibrary.mjs';
 
 const navItems = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -26,19 +34,57 @@ const blankSpec = () => ({
   fabrics: [], trims: [], measurementFit: '', construction: [], washFinishes: [],
   embellishments: [], labels: [], packaging: [], notes: '',
 });
-const standardSizes = ['XS', 'S', 'M', 'L', 'XL'];
 const blankMeasurements = () => ({ unit: 'cm', sizes: standardSizes, points: [] });
+const labelTemplates = [
+  { id: 'sayrab-label-woven', group: 'Sayrab label templates', name: 'Woven neck label', style: 'woven' },
+  { id: 'sayrab-label-care', group: 'Sayrab label templates', name: 'Care and composition label', style: 'care' },
+  { id: 'sayrab-label-size', group: 'Sayrab label templates', name: 'Size pip', style: 'size' },
+  { id: 'sayrab-label-hangtag', group: 'Sayrab label templates', name: 'Hang tag', style: 'hangtag' },
+];
+const washFinishOptions = [
+  'Fadeout wash (PP)', 'Enzyme wash (anti-pilling)', 'Sunfade Spray (PP)', 'Pigment Spray (color)', 'Laser distressing/fading (denim only)',
+  'Enzyme wash', 'Bio polish', 'Silicone softener', 'Garment dye',
+  'Pigment dye', 'Stone wash', 'Acid wash', 'Brushed fleece',
+  'Peach finish', 'Water-repellent finish', 'Anti-pilling finish', 'Pre-shrunk',
+].map((name, index) => ({ id: `sayrab-finish-${index + 1}`, group: name.toLowerCase().includes('wash') || name.toLowerCase().includes('dye') ? 'Wash' : 'Finishes', name }));
+// Local photos already bundled from the two visible example tech packs. The
+// account's full Library photos are added by the signed-in export script.
+const exampleMaterialImages = {
+  fabrics: {
+    polyesterwoven110gsm100polyester: '/labwearos/examples/track-jacket-green/fabric-polyester-woven-110gsm.png',
+    polyesterwoven176gsm100polyester: '/labwearos/examples/track-jacket-green/fabric-polyester-woven-176gsm.png',
+    polyesterwoven80gsm100polyester: '/labwearos/examples/track-jacket-green/fabric-polyester-woven-80gsm.png',
+    twill200gsm100cotton: '/labwearos/examples/green-5-panel-cap/fabric-twill-200gsm.png',
+  },
+  trims: {
+    ykkitaall: '/labwearos/examples/track-jacket-green/trim-ykk-ita.jpg',
+    plasticzipper5mm: '/labwearos/examples/track-jacket-green/trim-plastic-zipper-5mm.png',
+    metalbucklev1: '/labwearos/examples/green-5-panel-cap/trim-metal-buckle-v1.png',
+  },
+};
 
 const normalizeAssetName = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const catalogAssets = {
-  fabrics: importedMaterials.fabrics.map(([id, group, name, image]) => ({ id, group, name, image })),
-  trims: importedMaterials.trims.map(([id, group, name, image]) => ({ id, group, name, image })),
+  fabrics: importedMaterials.fabrics.map(([id, group, name, image]) => ({ id, group, name, image: image || exampleMaterialImages.fabrics[normalizeAssetName(name)] })),
+  trims: importedMaterials.trims.map(([id, group, name, image]) => ({ id, group, name, image: image || exampleMaterialImages.trims[normalizeAssetName(name)] })),
+  labels: labelTemplates,
+  washFinishes: washFinishOptions,
   construction: importedConstruction,
   packaging: importedMaterials.packaging.map(([id, group, name, image]) => ({ id, group, name, image })),
 };
+const workspaceLibrary = buildWorkspaceLibrary(
+  catalogAssets, catalogDetails, importedMaterials.explicitProductUses, importedCatalog.styles, fabricOptions, materialCompatibility.fabricHubs,
+);
+const materialPickers = buildMaterialPickers(materialCompatibility, workspaceLibrary);
+const productCatalog = {
+  ...catalogAssets,
+  fabrics: [...workspaceLibrary.values()].filter((asset) => asset.type === 'Fabrics'),
+  trims: catalogAssets.trims.map((asset) => workspaceLibrary.get(asset.id) || asset),
+  construction: catalogAssets.construction.map((asset) => workspaceLibrary.get(asset.id) || asset),
+  fits: [...workspaceLibrary.values()].filter((asset) => asset.type === 'Fits' && asset.coverage === 'detail'),
+};
 
 const toList = (value) => Array.isArray(value) ? value : [];
-const asText = (value) => toList(value).join(', ');
 const safeDate = (value) => value ? new Date(value).toLocaleDateString() : '—';
 const money = (value, currency = 'USD') => {
   const number = Number(value);
@@ -72,7 +118,13 @@ function EmptyState({ icon: Icon = Package, title, description, action }) {
 
 export default function BrandWorkspace() {
   const { user } = useAuth();
-  const [activeArea, setActiveArea] = useState('overview');
+  const navigate = useNavigate();
+  const libraryRoute = useMatch(`${workspaceLibraryPath}/:assetId?`);
+  const productRoute = useMatch(`${productWorkspacePath}/:draftId?`);
+  const productPage = productRoute?.params.draftId;
+  const draftId = productPage === 'new' ? '' : productPage || '';
+  const [selectedArea, setSelectedArea] = useState('overview');
+  const activeArea = libraryRoute ? 'library' : productRoute ? 'products' : selectedArea;
   const [productTab, setProductTab] = useState('my');
   const [procurementTab, setProcurementTab] = useState('quotes');
   const [products, setProducts] = useState([]);
@@ -83,13 +135,30 @@ export default function BrandWorkspace() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('All styles');
   const [editor, setEditor] = useState(null);
   const [editingId, setEditingId] = useState('');
   const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
+  const [creationKey, setCreationKey] = useState('');
   const [notice, setNotice] = useState('');
   const [chatQuotation, setChatQuotation] = useState(null);
   const [uploading, setUploading] = useState(false);
+
+  function setActiveArea(area) {
+    if (area === 'library') {
+      if (activeProduct && draftId && editingId !== draftId) {
+        setEditor(activeProduct);
+        setEditingId(draftId);
+      }
+      if (!libraryRoute || libraryRoute.params.assetId) navigate(workspaceLibraryPath);
+      return;
+    }
+    setSelectedArea(area);
+    if (area === 'products') {
+      setProductTab('my');
+      navigate(productWorkspacePath);
+    } else if (libraryRoute || productRoute) navigate('/brand-workspace');
+  }
 
   const refreshWorkspace = useCallback(async () => {
     const requestOptions = { timeout: 10000 };
@@ -116,12 +185,6 @@ export default function BrandWorkspace() {
 
   useEffect(() => { refreshWorkspace(); }, [refreshWorkspace]);
 
-  const categories = useMemo(() => ['All styles', ...importedCatalog.categories.filter((item) => item.count).map((item) => item.name)], []);
-  const visibleStyles = useMemo(() => importedCatalog.styles.filter((style) => {
-    const matchesCategory = category === 'All styles' || style.category === category;
-    const matchesQuery = `${style.name} ${style.category}`.toLowerCase().includes(query.toLowerCase());
-    return matchesCategory && matchesQuery;
-  }), [category, query]);
   const sampleAssets = useMemo(() => importedCatalog.exampleProducts.flatMap((product) =>
     Object.entries(product.images).map(([name, url]) => ({ name: name.replaceAll('-', ' '), url, group: product.name }))
   ), []);
@@ -132,81 +195,96 @@ export default function BrandWorkspace() {
     ...ownedAssets,
   ], [ownedAssets, sampleAssets]);
 
+  function showProducts(tab = 'my') {
+    setSelectedArea('products');
+    setProductTab(tab);
+    navigate(tab === 'catalog' ? `${productWorkspacePath}/new` : productWorkspacePath);
+  }
+
   const openStyleEditor = (style, example = null) => {
     const spec = example ? {
       fabrics: [...example.fabrics], trims: [...example.trims], measurementFit: example.measurementFit,
       construction: [...example.construction], washFinishes: [...example.washFinishes],
       embellishments: [...example.embellishments], labels: [...example.labels], packaging: [...example.packaging], notes: '',
     } : blankSpec();
+    const front = example?.images.front || style?.image;
+    const back = example?.images.back;
+    setCreationKey(crypto.randomUUID());
     setEditingId('');
     setEditor({
-      title: example?.name || style.name,
+      title: example?.name || '',
       collectionName: example?.collection || 'Untitled Collection',
-      category: example?.category || style.category,
-      styleName: example?.category || style.name,
+      category: example?.category || style?.category || '',
+      styleName: example?.category || style?.name || 'Custom garment',
       sku: example?.id || '',
       barcodes: [],
       description: '',
-      previewImages: example ? Object.values(example.images).slice(0, 2) : [style.image],
+      previewImages: [front, back].filter(Boolean),
       files: [],
       measurements: blankMeasurements(),
       materials: [...spec.fabrics],
-      brandSpec: spec,
+      brandSpec: { ...spec, workflow: { ...newWorkflow(front, back), materialStyle: styleKey(style?.name || 'Empty Tech Pack') } },
     });
-    setActiveArea('products');
+    setSelectedArea('products');
+    navigate(`${productWorkspacePath}/new`);
     setProductTab('builder');
     setNotice('');
   };
 
-  const editSavedProduct = (product) => {
-    setEditingId(product._id);
-    setEditor({
-      title: product.title || '', collectionName: product.collectionName || '', category: product.category || '',
-      styleName: product.styleName || '', sku: product.sku || '', barcodes: toList(product.barcodes), description: product.description || '',
-      previewImages: toList(product.previewImages), materials: toList(product.materials),
-      files: toList(product.files), measurements: product.measurements || blankMeasurements(),
-      brandSpec: { ...blankSpec(), ...(product.brandSpec || {}) },
-    });
-    setProductTab('builder');
+  const loadedDraft = draftId ? products.find((item) => item._id === draftId) : null;
+  const activeProduct = draftId
+    ? editingId === draftId ? editor : loadedDraft && editableProduct(loadedDraft)
+    : productPage === 'new' && productTab === 'builder' && !editingId ? editor : null;
+
+  const saveProduct = async (product) => {
+    if (!product?.title.trim() || !product?.styleName.trim()) {
+      setNotice('Add a product name and style before saving.');
+      return false;
+    }
+    if (saveLock.current) return false;
+    saveLock.current = true;
+    setSaving(true);
+    setNotice('');
+    const workflow = getWorkflow(product);
+    const payload = {
+      ...product,
+      title: product.title.trim(),
+      styleName: product.styleName.trim(),
+      barcodes: toList(product.barcodes).map((value) => value.trim()).filter(Boolean),
+      previewImages: [...new Set([
+        workflow.mockups?.front?.src, workflow.mockups?.back?.src, ...toList(workflow.legacyPreviews),
+        ...toList(workflow.extraVisuals).map((asset) => asset.src),
+      ].filter(Boolean))],
+    };
+    try {
+      const result = draftId
+        ? await api.patch(`/techpacks/${draftId}`, payload)
+        : await api.post('/techpacks', { ...payload, creationKey });
+      const saved = result.data;
+      setProducts((current) => [saved, ...current.filter((item) => item._id !== saved._id)]);
+      setEditingId(saved._id);
+      setEditor(editableProduct(saved));
+      if (!draftId) navigate(`${productWorkspacePath}/${encodeURIComponent(saved._id)}`, { replace: true });
+      setNotice('Draft saved.');
+      return true;
+    } catch (error) {
+      setNotice(error.response?.data?.message || 'Could not save the draft. Your changes are still here.');
+      return false;
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
+    }
   };
 
-  const updateSpecList = (field, value) => {
-    setEditor((current) => ({ ...current, brandSpec: { ...current.brandSpec, [field]: value.split(',').map((item) => item.trim()).filter(Boolean) } }));
-  };
-
-  const updateCatalogSelection = (field, selected) => {
-    setEditor((current) => ({
-      ...current,
-      brandSpec: {
-        ...current.brandSpec,
-        [field]: selected.map((asset) => asset.name),
-        [`${field}AssetIds`]: selected.map((asset) => asset.id),
-      },
-    }));
-  };
-
-  const addMeasurementPoint = () => setEditor((current) => ({
-    ...current,
-    measurements: {
-      ...blankMeasurements(), ...current.measurements,
-      points: [...toList(current.measurements?.points), { name: '', values: Object.fromEntries((current.measurements?.sizes || standardSizes).map((size) => [size, ''])) }],
-    },
-  }));
-
-  const updateMeasurementPoint = (index, key, value) => setEditor((current) => ({
-    ...current,
-    measurements: { ...blankMeasurements(), ...current.measurements, points: current.measurements.points.map((point, pointIndex) => pointIndex === index ? (key === 'name' ? { ...point, name: value } : { ...point, values: { ...point.values, [key]: value } }) : point) },
-  }));
-
-  const removeMeasurementPoint = (index) => setEditor((current) => ({
-    ...current, measurements: { ...blankMeasurements(), ...current.measurements, points: current.measurements.points.filter((_, pointIndex) => pointIndex !== index) },
-  }));
-
-  const attachProductFile = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (file.size > 4 * 1024 * 1024) { setNotice('Tech-pack files must be 4 MB or smaller.'); return; }
+  async function uploadProductFile(file, imageOnly) {
+    if (imageOnly && !imageTypes.split(',').includes(file.type)) {
+      setNotice('Choose a PNG, JPEG, or WebP image.');
+      return null;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setNotice('Files must be 4 MB or smaller.');
+      return null;
+    }
     try {
       const url = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -214,43 +292,16 @@ export default function BrandWorkspace() {
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      setEditor((current) => ({ ...current, files: [...toList(current.files), { name: file.name, url, fileType: file.type || 'application/octet-stream', size: file.size }] }));
-      setNotice(`${file.name} attached to this product draft.`);
-    } catch {
-      setNotice('Could not read that file. Please try another file.');
-    }
-  };
-
-  const saveDraft = async (event) => {
-    event?.preventDefault();
-    if (!editor?.title.trim() || !editor?.styleName.trim()) {
-      setNotice('Add a product name and choose a style before saving.');
-      return;
-    }
-    setSaving(true);
-    setNotice('');
-    const payload = {
-      ...editor,
-      title: editor.title.trim(),
-      styleName: editor.styleName.trim(),
-      materials: toList(editor.brandSpec?.fabrics),
-    };
-    try {
-      const result = editingId
-        ? await api.patch(`/techpacks/${editingId}`, payload)
-        : await api.post('/techpacks', payload);
-      const saved = result.data;
-      setProducts((current) => editingId ? current.map((item) => item._id === editingId ? saved : item) : [saved, ...current]);
-      setEditingId(saved._id);
-      setNotice('Draft saved to your Sayrab account.');
-      setProductTab('my');
-      setTimeout(() => setNotice(''), 3500);
+      const { data } = await api.post('/uploads', {
+        name: file.name, url, type: file.type || 'application/octet-stream', size: file.size, category: 'merchandise_asset',
+      });
+      setUploads((current) => [data, ...current]);
+      return { uploadId: data._id, name: data.name };
     } catch (error) {
-      setNotice(error.response?.data?.message || 'Could not save the product draft. Please try again.');
-    } finally {
-      setSaving(false);
+      setNotice(error.response?.data?.message || 'The upload did not complete. Choose the file again to retry.');
+      return null;
     }
-  };
+  }
 
   const uploadAsset = async (event) => {
     const file = event.target.files?.[0];
@@ -278,10 +329,12 @@ export default function BrandWorkspace() {
 
   const useAssetInDraft = (asset) => {
     if (!editor) return;
-    setEditor((current) => ({ ...current, previewImages: [...new Set([...toList(current.previewImages), asset.url])] }));
-    setActiveArea('products');
+    const ref = asset.id ? { uploadId: asset.id, name: asset.name } : { src: asset.url, name: asset.name };
+    setEditor((current) => withWorkflow(current, { extraVisuals: [...toList(getWorkflow(current).extraVisuals), ref] }));
+    setSelectedArea('products');
     setProductTab('builder');
-    setNotice(`${asset.name} added to the product visuals. Save the draft to keep the change.`);
+    navigate(`${productWorkspacePath}/${editingId ? encodeURIComponent(editingId) : 'new'}`);
+    setNotice(`${asset.name} added to the product visuals. Save details to keep the change.`);
   };
 
   const deleteUpload = async (asset) => {
@@ -309,7 +362,7 @@ export default function BrandWorkspace() {
           <div>
             <div className="border-b border-white/10 px-6 py-6">
               <Link to="/" className="inline-flex items-center gap-3">
-                <img src="/sayrab.png" alt="Sayrab" className="h-12 w-auto rounded-md bg-white p-1" />
+                <CatalogImage src="/sayrab.png" alt="Sayrab" className="h-12 w-auto rounded-md bg-white p-1" />
                 <span className="text-sm font-black tracking-tight">Product workspace</span>
               </Link>
               <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Design · source · produce</p>
@@ -335,7 +388,7 @@ export default function BrandWorkspace() {
         <main className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#e5e9e3] bg-white/95 px-4 py-3 backdrop-blur sm:px-7">
             <div className="flex items-center gap-3 lg:hidden">
-              <img src="/sayrab.png" alt="Sayrab" className="h-9 w-auto" />
+              <CatalogImage src="/sayrab.png" alt="Sayrab" className="h-9 w-auto" />
               <span className="text-xs font-black">Product workspace</span>
             </div>
             <div className="hidden lg:block">
@@ -359,19 +412,27 @@ export default function BrandWorkspace() {
             {notice && <div role="status" className="flex items-center justify-between rounded-xl border border-[#89ca2e]/40 bg-[#89ca2e]/10 px-4 py-3 text-xs font-bold text-[#367c35]">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={15} /></button></div>}
             {loadError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">{loadError}</div>}
             {activeArea === 'overview' && (
-              <OverviewView stats={statCards} loading={loading} products={products} onGo={setActiveArea} onNew={() => openStyleEditor(importedCatalog.styles[0])} />
+              <OverviewView stats={statCards} loading={loading} products={products} onGo={setActiveArea} onNew={() => showProducts('catalog')} />
             )}
             {activeArea === 'products' && (
-              <ProductsView
-                tab={productTab} setTab={setProductTab} products={products} loading={loading} query={query} setQuery={setQuery}
-                category={category} setCategory={setCategory} categories={categories} visibleStyles={visibleStyles}
-                openStyleEditor={openStyleEditor} editSavedProduct={editSavedProduct} editor={editor} setEditor={setEditor}
-                editingId={editingId} saveDraft={saveDraft} saving={saving} examples={importedCatalog.exampleProducts}
-                updateSpecList={updateSpecList} addMeasurementPoint={addMeasurementPoint} updateMeasurementPoint={updateMeasurementPoint}
-                updateCatalogSelection={updateCatalogSelection} removeMeasurementPoint={removeMeasurementPoint} attachProductFile={attachProductFile}
+              activeProduct ? <WorkspaceProductWorkflow
+                key={draftId || creationKey}
+                product={activeProduct} save={saveProduct} saving={saving} initial={!draftId}
+                owner={user?.fullName || user?.name} upload={uploadProductFile} uploads={uploads}
+                back={() => showProducts()}
+                renderSections={({ open, setOpen }) => <WorkflowSections product={activeProduct} catalog={productCatalog} materialPickers={materialPickers}
+                  saving={saving} save={saveProduct} upload={uploadProductFile} uploads={uploads} open={open} setOpen={setOpen} />}
+                renderAside={({ openSection }) => <WorkspaceProductReadiness product={activeProduct} catalog={productCatalog} openSection={openSection} />}
+              /> : draftId ? <div role="status" className="rounded-2xl border border-[#e5e9e3] bg-white p-6 text-sm">
+                {loading ? 'Loading tech pack…' : 'This tech pack is unavailable.'}
+                {!loading && <button type="button" onClick={() => showProducts()} className="ml-3 font-semibold text-[#367c35]">Back to products</button>}
+              </div> : <GuidedProducts
+                tab={productPage === 'new' ? 'catalog' : productTab === 'builder' ? 'my' : productTab}
+                show={showProducts} products={products} loading={loading} uploads={uploads}
+                choose={openStyleEditor} examples={importedCatalog.exampleProducts}
               />
             )}
-            {activeArea === 'library' && <LibraryView assets={libraryAssets} query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(editor)} onDeleteUpload={deleteUpload} />}
+            {activeArea === 'library' && <LibraryView assetId={libraryRoute?.params.assetId} assets={libraryAssets} query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(editor)} onDeleteUpload={deleteUpload} />}
             {activeArea === 'procurement' && <ProcurementView tab={procurementTab} setTab={setProcurementTab} quotes={quotes} orders={orders} loading={loading} onChat={setChatQuotation} />}
             {activeArea === 'messages' && <MessagesView quotes={quotes} loading={loading} onChat={setChatQuotation} />}
             {activeArea === 'settings' && <SettingsView user={user} addresses={addresses} />}
@@ -423,130 +484,150 @@ function ExampleProductCard({ item, onDuplicate }) {
     ['Labels', item.labels], ['Packaging', item.packaging],
   ].filter(([, values]) => values?.length);
   return <article className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white shadow-sm">
-    <div className="grid grid-cols-2 gap-2 bg-[#f7f9f5] p-3">{['front', 'back'].map((side) => <img key={side} src={item.images[side]} alt={`${item.name} ${side}`} className="h-48 w-full rounded-xl bg-white object-contain p-3" />)}</div>
+    <div className="grid grid-cols-2 gap-2 bg-[#f7f9f5] p-3">{['front', 'back'].map((side) => <CatalogImage key={side} src={item.images[side]} alt={`${item.name} ${side}`} className="h-48 w-full rounded-xl bg-white object-contain p-3" />)}</div>
     <div className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-black uppercase tracking-wider text-[#64748b]">{item.id} · {item.category}</p><h3 className="mt-1 text-lg font-black text-[#10182b]">{item.name}</h3><p className="mt-1 text-[10px] text-[#64748b]">Collection: {item.collection} · Fit: {item.measurementFit}</p></div><span className="rounded-full bg-[#89ca2e]/15 px-3 py-1 text-[10px] font-black text-[#367c35]">Imported example</span></div>
       <div className="mt-4 flex flex-wrap gap-2 text-[9px] font-black"><span className="rounded-full bg-[#f7f9f5] px-2.5 py-1 text-[#367c35]">{item.status}</span><span className="rounded-full bg-[#f7f9f5] px-2.5 py-1 text-[#64748b]">{item.completeness}% complete</span><span className="rounded-full bg-[#f7f9f5] px-2.5 py-1 text-[#64748b]">{item.sectionsComplete}/{item.sectionsTotal} sections captured</span></div>
       <div className="mt-4 divide-y divide-[#eef1eb] rounded-xl border border-[#eef1eb]">{specRows.map(([label, values])=><div key={label} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[130px_1fr]"><span className="text-[9px] font-black uppercase tracking-wider text-[#64748b]">{label}</span><span className="text-[10px] leading-5 text-[#10182b]">{values.join(' · ')}</span></div>)}</div>
       {item.constructionItemsNotExposed > 0 && <p className="mt-2 text-[9px] text-[#64748b]">The source account showed {item.constructionItemsNotExposed} additional construction items whose names were not exposed in the captured view.</p>}
-      {references.length > 0 && <details className="mt-4"><summary className="cursor-pointer text-[10px] font-black text-[#367c35]">View all {references.length} material, trim, label, and artwork files</summary><div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{references.map(([name, url])=><div key={name} className="rounded-xl border border-[#eef1eb] p-2"><div className="flex aspect-square items-center justify-center rounded-lg bg-[#f7f9f5] p-1"><img src={url} alt={name.replaceAll('-', ' ')} loading="lazy" className="h-full w-full object-contain" /></div><p className="mt-1 truncate text-[8px] font-bold capitalize text-[#64748b]">{name.replaceAll('-', ' ')}</p></div>)}</div></details>}
+      {references.length > 0 && <details className="mt-4"><summary className="cursor-pointer text-[10px] font-black text-[#367c35]">View all {references.length} material, trim, label, and artwork files</summary><div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{references.map(([name, url])=><div key={name} className="rounded-xl border border-[#eef1eb] p-2"><div className="flex aspect-square items-center justify-center rounded-lg bg-[#f7f9f5] p-1"><CatalogImage src={url} alt={name.replaceAll('-', ' ')} loading="lazy" className="h-full w-full object-contain" /></div><p className="mt-1 truncate text-[8px] font-bold capitalize text-[#64748b]">{name.replaceAll('-', ' ')}</p></div>)}</div></details>}
       <div className="mt-4 rounded-xl bg-[#f7f9f5] p-3"><p className="text-[9px] font-black uppercase tracking-wider text-[#64748b]">Example estimate · {item.pricingExample.origin}</p><p className="mt-1 text-xs font-black text-[#10182b]">{money(item.pricingExample.unitPriceRangeUsd[0])}–{money(item.pricingExample.unitPriceRangeUsd[1])} / unit · MOQ {item.pricingExample.minimumOrderQuantity}</p><p className="mt-1 text-[9px] leading-4 text-[#64748b]">Sample {money(item.pricingExample.samplePriceUsd)} · sample lead {item.pricingExample.sampleLeadTime} · production {item.pricingExample.productionLeadTime} · confidence {item.pricingExample.leadTimeConfidence}. Example estimate only; not a live Sayrab quote.</p></div>
       <button onClick={onDuplicate} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[#d7e4d1] px-3 py-2 text-[10px] font-black text-[#367c35] hover:bg-[#f7f9f5]"><Copy size={13} /> Duplicate to my products</button>
     </div>
   </article>;
 }
 
-function ProductsView({ tab, setTab, products, loading, query, setQuery, category, setCategory, categories, visibleStyles, openStyleEditor, editSavedProduct, editor, setEditor, editingId, saveDraft, saving, examples, updateSpecList, updateCatalogSelection, addMeasurementPoint, updateMeasurementPoint, removeMeasurementPoint, attachProductFile }) {
-  return (
-    <>
-      <SectionTitle eyebrow="Product studio" title={tab === 'builder' ? (editingId ? 'Edit product tech pack' : 'Build a product tech pack') : 'Products and tech packs'} description={tab === 'builder' ? 'Record product identity and manufacturing details. Drafts are saved to your authenticated Sayrab account.' : 'Start from a local style template, duplicate an account example, or continue one of your saved drafts.'} action={tab === 'builder' ? <button onClick={() => setTab('my')} className="inline-flex items-center gap-2 rounded-xl border border-[#e5e9e3] bg-white px-4 py-3 text-xs font-black text-[#10182b]"><ChevronLeft size={15} /> Back to products</button> : <button onClick={() => setTab('catalog')} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-xs font-black text-white"><Plus size={16} /> New product</button>} />
-      {tab !== 'builder' && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-3">
-        <div className="flex gap-1 overflow-x-auto">{[['my','My products'],['examples','Examples'],['catalog','Style catalog']].map(([id,label]) => <button key={id} onClick={() => setTab(id)} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-[11px] font-black ${tab===id?'bg-[#10182b] text-white':'text-[#64748b] hover:bg-[#f7f9f5]'}`}>{label}</button>)}</div>
-        {(tab==='catalog') && <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><label className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" /><input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search styles" className="w-full rounded-xl border border-[#e5e9e3] py-2.5 pl-9 pr-3 text-xs outline-none focus:border-[#89ca2e] sm:w-56" /></label><select value={category} onChange={(e)=>setCategory(e.target.value)} className="rounded-xl border border-[#e5e9e3] bg-white px-3 py-2.5 text-xs font-bold outline-none focus:border-[#89ca2e]">{categories.map((item)=><option key={item}>{item}</option>)}</select></div>}
-      </div>}
-      {tab === 'my' && (loading ? <div className="rounded-2xl bg-white p-12 text-center text-sm text-[#64748b]">Loading your products…</div> : products.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{products.map((item)=><article key={item._id} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white shadow-sm"><div className="relative aspect-[1.45] bg-[#f7f9f5]"><img src={item.previewImages?.[0] || '/sayrab.png'} alt={item.title} className="h-full w-full object-contain p-5" /><span className="absolute left-3 top-3 rounded-full bg-white px-2.5 py-1 text-[9px] font-black uppercase text-[#64748b]">{item.status || 'draft'}</span></div><div className="p-4"><p className="text-[10px] font-bold text-[#64748b]">{item.category || 'Uncategorized'} {item.sku ? `· ${item.sku}` : ''}</p><h3 className="mt-1 truncate text-sm font-black text-[#10182b]">{item.title}</h3><p className="mt-1 truncate text-[11px] text-[#64748b]">{item.collectionName || 'Untitled Collection'}</p><button onClick={()=>editSavedProduct(item)} className="mt-4 inline-flex items-center gap-2 text-[11px] font-black text-[#367c35]">Open tech pack <ArrowRight size={14} /></button></div></article>)}</div> : <EmptyState icon={Shirt} title="No saved products yet" description="Choose one of the 50 imported garment styles or duplicate an example tech pack to create your first Sayrab product." action={<button onClick={()=>setTab('catalog')} className="rounded-xl bg-[#367c35] px-4 py-2.5 text-xs font-black text-white">Browse the style catalog</button>} />)}
-      {tab === 'examples' && <div className="grid gap-4 xl:grid-cols-2">{examples.map((item)=><ExampleProductCard key={item.id} item={item} onDuplicate={()=>openStyleEditor({name:item.category,category:item.category,image:item.images.front},item)} />)}</div>}
-      {tab === 'catalog' && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleStyles.map((style)=><button key={style.name} onClick={()=>openStyleEditor(style)} className="group overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#89ca2e] hover:shadow-md"><div className="flex aspect-[1.15] items-center justify-center bg-[#f7f9f5] p-4"><img src={style.image} alt={style.name} className="h-full w-full object-contain transition group-hover:scale-[1.03]" loading="lazy" /></div><div className="flex items-center justify-between gap-2 p-3.5"><span><span className="block text-[9px] font-bold uppercase tracking-wider text-[#64748b]">{style.category}</span><span className="mt-1 block text-xs font-black text-[#10182b]">{style.name}</span></span><span className="rounded-full bg-[#89ca2e]/15 p-2 text-[#367c35]"><Plus size={15} /></span></div></button>)}</div>}
-      {tab === 'builder' && editor && <form onSubmit={saveDraft} className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
-        <div className="space-y-5">
-          <section className="rounded-2xl border border-[#e5e9e3] bg-white p-5 sm:p-6"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#89ca2e]/15 p-2.5 text-[#367c35]"><FileText size={18} /></span><div><h2 className="text-sm font-black text-[#10182b]">Product details</h2><p className="mt-1 text-[10px] text-[#64748b]">Collection, product identity, and style</p></div></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Product name" value={editor.title} onChange={(value)=>setEditor({...editor,title:value})} required /><Field label="Collection" value={editor.collectionName} onChange={(value)=>setEditor({...editor,collectionName:value})} /><Field label="Category" value={editor.category} onChange={(value)=>setEditor({...editor,category:value})} /><Field label="Style" value={editor.styleName} onChange={(value)=>setEditor({...editor,styleName:value})} required /><Field label="SKU" value={editor.sku} onChange={(value)=>setEditor({...editor,sku:value})} /><Field label="Barcodes" value={asText(editor.barcodes)} onChange={(value)=>setEditor({...editor,barcodes:value.split(',').map((item)=>item.trim()).filter(Boolean)})} /><label className="text-[10px] font-black text-[#64748b]">Description<textarea value={editor.description} onChange={(e)=>setEditor({...editor,description:e.target.value})} rows={3} className="mt-1.5 w-full resize-y rounded-xl border border-[#e5e9e3] px-3 py-2.5 text-xs font-medium text-[#10182b] outline-none focus:border-[#89ca2e]" /></label></div></section>
-          <section className="rounded-2xl border border-[#e5e9e3] bg-white p-5 sm:p-6"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#89ca2e]/15 p-2.5 text-[#367c35]"><Ruler size={18} /></span><div><h2 className="text-sm font-black text-[#10182b]">Manufacturing specifications</h2><p className="mt-1 text-[10px] text-[#64748b]">Choose captured fabrics, trims, construction, and packaging. Source groups and observed example matches are shown with each option.</p></div></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><CatalogPicker label="Fabrics" type="fabrics" assets={catalogAssets.fabrics} selectedNames={toList(editor.brandSpec.fabrics)} selectedIds={toList(editor.brandSpec.fabricsAssetIds)} product={editor} examples={examples} onChange={(items)=>updateCatalogSelection('fabrics',items)} /><CatalogPicker label="Trims" type="trims" assets={catalogAssets.trims} selectedNames={toList(editor.brandSpec.trims)} selectedIds={toList(editor.brandSpec.trimsAssetIds)} product={editor} examples={examples} onChange={(items)=>updateCatalogSelection('trims',items)} /><CatalogPicker label="Construction" type="construction" assets={catalogAssets.construction} selectedNames={toList(editor.brandSpec.construction)} selectedIds={toList(editor.brandSpec.constructionAssetIds)} product={editor} examples={examples} onChange={(items)=>updateCatalogSelection('construction',items)} /><CatalogPicker label="Packaging" type="packaging" assets={catalogAssets.packaging} selectedNames={toList(editor.brandSpec.packaging)} selectedIds={toList(editor.brandSpec.packagingAssetIds)} product={editor} examples={examples} onChange={(items)=>updateCatalogSelection('packaging',items)} /><SpecField label="Wash & finishes" value={asText(editor.brandSpec.washFinishes)} onChange={(v)=>updateSpecList('washFinishes',v)} hint="Enter wash, color, and finish requirements for this garment." /><SpecField label="Embellishments" value={asText(editor.brandSpec.embellishments)} onChange={(v)=>updateSpecList('embellishments',v)} hint="Add artwork, embroidery, patches, or other decoration details." suggestions={[...new Set(examples.flatMap((example)=>example.embellishments))]} /><SpecField label="Labels" value={asText(editor.brandSpec.labels)} onChange={(v)=>updateSpecList('labels',v)} hint="No label templates were listed in the captured Library; the example tech packs include label names for reference." suggestions={[...new Set(examples.flatMap((example)=>example.labels))]} /><Field label="Measurement fit" value={editor.brandSpec.measurementFit} onChange={(value)=>setEditor({...editor,brandSpec:{...editor.brandSpec,measurementFit:value},measurements:{...blankMeasurements(),...editor.measurements,fit:value}})} /></div><label className="mt-4 block text-[10px] font-black text-[#64748b]">Additional notes<textarea value={editor.brandSpec.notes} onChange={(e)=>setEditor({...editor,brandSpec:{...editor.brandSpec,notes:e.target.value}})} rows={3} className="mt-1.5 w-full resize-y rounded-xl border border-[#e5e9e3] px-3 py-2.5 text-xs font-medium text-[#10182b] outline-none focus:border-[#89ca2e]" /></label></section>
-          <section className="rounded-2xl border border-[#e5e9e3] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#89ca2e]/15 p-2.5 text-[#367c35]"><Ruler size={18}/></span><div><h2 className="text-sm font-black text-[#10182b]">Size measurements</h2><p className="mt-1 text-[10px] text-[#64748b]">Optional point-of-measure chart; values are saved with this product.</p></div></div><div className="flex items-center gap-2"><select value={editor.measurements?.unit || 'cm'} onChange={(e)=>setEditor({...editor,measurements:{...blankMeasurements(),...editor.measurements,unit:e.target.value}})} className="rounded-lg border border-[#e5e9e3] bg-white px-2 py-2 text-[10px]"><option value="cm">cm</option><option value="in">in</option></select><button type="button" onClick={addMeasurementPoint} className="rounded-lg bg-[#367c35] px-3 py-2 text-[10px] font-black text-white">Add measurement</button></div></div>
-            {editor.measurements?.points?.length ? <div className="mt-4 overflow-x-auto rounded-xl border border-[#e5e9e3]"><table className="w-full min-w-[680px] border-collapse text-left"><thead className="bg-[#f7f9f5]"><tr><th className="p-2 text-[9px] font-black uppercase text-[#64748b]">Point of measure</th>{(editor.measurements.sizes || standardSizes).map((size)=><th key={size} className="p-2 text-[9px] font-black uppercase text-[#64748b]">{size}</th>)}<th className="p-2" /></tr></thead><tbody>{editor.measurements.points.map((point,index)=><tr key={index} className="border-t border-[#eef1eb]"><td className="p-2"><input value={point.name || ''} onChange={(e)=>updateMeasurementPoint(index,'name',e.target.value)} placeholder="e.g. Chest width" className="w-40 rounded-lg border border-[#e5e9e3] px-2 py-2 text-[10px]" /></td>{(editor.measurements.sizes || standardSizes).map((size)=><td key={size} className="p-2"><input type="number" step="0.1" value={point.values?.[size] ?? ''} onChange={(e)=>updateMeasurementPoint(index,size,e.target.value)} className="w-16 rounded-lg border border-[#e5e9e3] px-2 py-2 text-[10px]" aria-label={`${point.name || 'Measurement'} ${size}`} /></td>)}<td className="p-2"><button type="button" onClick={()=>removeMeasurementPoint(index)} aria-label="Remove measurement" className="rounded-lg p-2 text-red-600 hover:bg-red-50"><X size={13}/></button></td></tr>)}</tbody></table></div> : <div className="mt-4 rounded-xl border border-dashed border-[#d5dfd0] px-4 py-5 text-center text-[10px] text-[#64748b]">No measurement points added.</div>}
-          </section>
-          <section className="rounded-2xl border border-[#e5e9e3] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#89ca2e]/15 p-2.5 text-[#367c35]"><FileText size={18}/></span><div><h2 className="text-sm font-black text-[#10182b]">Tech-pack files and barcode artwork</h2><p className="mt-1 text-[10px] text-[#64748b]">Attach supporting documents to this draft. Maximum 4 MB per file.</p></div></div><label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#d7e4d1] px-3 py-2 text-[10px] font-black text-[#367c35]"><Upload size={13}/> Add file<input type="file" accept=".pdf,.png,.jpg,.jpeg,.svg,.eps,.ai,.csv,.xls,.xlsx,.zip" className="hidden" onChange={attachProductFile}/></label></div>
-            {editor.files?.length ? <div className="mt-4 space-y-2">{editor.files.map((file,index)=><div key={`${file.name}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-[#f7f9f5] px-3 py-2"><a href={file.url} download={file.name} className="truncate text-[10px] font-bold text-[#367c35]">{file.name}</a><button type="button" onClick={()=>setEditor({...editor,files:editor.files.filter((_,i)=>i!==index)})} className="shrink-0 rounded-lg p-2 text-red-600 hover:bg-red-50" aria-label={`Remove ${file.name}`}><X size={13}/></button></div>)}</div> : <p className="mt-3 text-[10px] text-[#64748b]">No files attached.</p>}
-          </section>
-          <section className="rounded-2xl border border-[#e5e9e3] bg-white p-5 sm:p-6"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#89ca2e]/15 p-2.5 text-[#367c35]"><ImagePlus size={18} /></span><div><h2 className="text-sm font-black text-[#10182b]">Product visuals</h2><p className="mt-1 text-[10px] text-[#64748b]">Local catalog images stay inside this project</p></div></div><div className="mt-4 flex flex-wrap gap-3">{editor.previewImages.map((url,index)=><div key={`${url}-${index}`} className="relative flex h-32 w-32 items-center justify-center rounded-xl bg-[#f7f9f5] p-2"><img src={url} alt={`${editor.title} preview ${index+1}`} className="h-full w-full object-contain" /><button type="button" onClick={()=>setEditor({...editor,previewImages:editor.previewImages.filter((_,i)=>i!==index)})} className="absolute right-1 top-1 rounded-full bg-white p-1 text-[#64748b] hover:text-red-600" aria-label="Remove preview"><X size={13}/></button></div>)}</div><p className="mt-3 text-[10px] text-[#64748b]">Upload additional images in the Library tab. They can be added to a tech pack after upload.</p></section>
-        </div>
-        <aside className="space-y-4"><div className="rounded-2xl bg-[#10182b] p-5 text-white"><p className="text-[10px] font-black uppercase tracking-wider text-[#b4df76]">Draft</p><h3 className="mt-2 text-base font-black">Save your product</h3><p className="mt-2 text-[11px] leading-5 text-white/65">This creates a private tech-pack draft owned by your Sayrab account. It does not submit a quote or start production.</p><button type="submit" disabled={saving} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#89ca2e] px-4 py-3 text-xs font-black text-[#10182b] disabled:opacity-60"><Save size={15} />{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save draft'}</button></div><div className="rounded-2xl border border-[#e5e9e3] bg-white p-5"><p className="text-[10px] font-black uppercase tracking-wider text-[#64748b]">Next step</p><h3 className="mt-2 text-sm font-black text-[#10182b]">Generate an estimate</h3><p className="mt-2 text-[11px] leading-5 text-[#64748b]">Use the existing Sayrab quotation flow for rate-engine calculations and review.</p><Link to="/instant-quotation" className="mt-4 inline-flex items-center gap-2 text-[11px] font-black text-[#367c35]">Open quotation tool <ArrowRight size={14} /></Link></div></aside>
-      </form>}
-    </>
+function editableProduct(product) {
+  const spec = product.brandSpec || {};
+  const workflow = spec.workflow || { ...getWorkflow(product), legacyPreviews: toList(product.previewImages).slice(2) };
+  return {
+    status: product.status || 'draft',
+    title: product.title || '', collectionName: product.collectionName || '', category: product.category || '',
+    styleName: product.styleName || 'Custom garment', sku: product.sku || '', barcodes: toList(product.barcodes),
+    description: product.description || '', previewImages: toList(product.previewImages), materials: toList(product.materials),
+    files: toList(product.files), measurements: product.measurements || blankMeasurements(),
+    brandSpec: { ...blankSpec(), ...spec, workflow },
+  };
+}
+
+function GuidedProducts({ tab, show, products, loading, uploads, choose, examples }) {
+  return <>
+    <SectionTitle eyebrow="Product studio" title="Products and tech packs"
+      action={<button type="button" onClick={() => show('catalog')} className="inline-flex items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-sm font-bold text-white"><Plus size={16} /> New product</button>} />
+    <nav aria-label="Product views" className="flex flex-wrap gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-2">
+      {[['my', 'My products'], ['examples', 'Examples'], ['catalog', 'Style catalog']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined}
+        onClick={() => show(id)} className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === id ? 'bg-[#10182b] text-white' : 'hover:bg-[#f3f6ef]'}`}>{label}</button>)}
+    </nav>
+    {tab === 'catalog' && <ProductCatalog styles={importedCatalog.styles} choose={choose} />}
+    {tab === 'examples' && <div className="grid gap-4 xl:grid-cols-2">
+      {examples.map((item) => <ExampleProductCard key={item.id} item={item} onDuplicate={() => choose({ name: item.category, category: item.category, image: item.images.front }, item)} />)}
+    </div>}
+    {tab === 'my' && (loading ? <div className="rounded-2xl bg-white p-8 text-center text-sm text-[#64748b]">Loading your products…</div> :
+      products.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {products.map((item) => <article key={item._id} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white">
+          <div className="relative aspect-[1.45] bg-[#f2f6ef]">
+            <CatalogImage src={productImage(item, uploads) || '/sayrab.png'} alt="" className="h-full w-full object-contain p-5" />
+            <span className="absolute top-3 left-3 rounded-full bg-white px-2.5 py-1 text-xs font-semibold capitalize text-[#64748b]">{item.status || 'draft'}</span>
+          </div>
+          <div className="space-y-1.5 p-4">
+            <p className="text-xs text-[#64748b]">{item.category || 'Custom garment'}{item.sku ? ` · ${item.sku}` : ''}</p>
+            <h3 className="truncate font-bold text-[#10182b]">{item.title}</h3>
+            <p className="text-sm text-[#64748b]">{item.collectionName || 'Untitled Collection'}</p>
+            <Link to={`${productWorkspacePath}/${encodeURIComponent(item._id)}`} className="inline-flex items-center gap-2 pt-2 text-sm font-bold text-[#367c35]">Open tech pack <ArrowRight size={15} /></Link>
+          </div>
+        </article>)}
+      </div> : <EmptyState icon={Shirt} title="No saved products yet" description="Choose a garment style, start blank, or duplicate an example."
+        action={<button type="button" onClick={() => show('catalog')} className="rounded-xl bg-[#367c35] px-4 py-2.5 text-sm font-bold text-white">Browse styles</button>} />)}
+  </>;
+}
+
+function AssetPreview({ asset, type, compact = false, fill = false }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  if (asset.image && !imageFailed) {
+    const image = <CatalogImage src={asset.image} alt={asset.name} loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="h-full w-full object-contain" />;
+    if (fill) return image;
+    return <div className={`${compact ? 'h-9 w-9' : 'h-[76px] w-[88px]'} flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#eef1eb] bg-white p-1`}>{image}</div>;
+  }
+  if (type === 'fabrics') {
+    const label = `${asset.group || ''} ${asset.name || ''}`.toLowerCase();
+    const rib = label.includes('rib') || label.includes('ottoman');
+    const mesh = label.includes('mesh') || label.includes('perforat');
+    const denim = label.includes('denim') || label.includes('twill') || label.includes('canvas');
+    const texture = mesh
+      ? 'radial-gradient(circle, rgba(40,47,58,.32) 1px, transparent 1.8px)'
+      : rib
+        ? 'repeating-linear-gradient(90deg, rgba(33,42,48,.18) 0 2px, transparent 2px 6px)'
+        : denim
+          ? 'repeating-linear-gradient(135deg, rgba(25,47,69,.15) 0 1px, transparent 1px 4px), repeating-linear-gradient(45deg, rgba(255,255,255,.28) 0 1px, transparent 1px 4px)'
+          : 'repeating-linear-gradient(0deg, rgba(55,60,61,.12) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(55,60,61,.10) 0 1px, transparent 1px 4px)';
+    const backgroundColor = denim ? '#8495a0' : mesh ? '#dce5e1' : rib ? '#bec2bd' : '#c9c7c1';
+    return <div role="img" aria-label={`${asset.group} texture preview`} className={`${compact ? 'h-9 w-9' : 'h-[76px] w-[88px]'} shrink-0 rounded-lg border border-black/5 shadow-inner`} style={{ backgroundColor, backgroundImage: texture, backgroundSize: mesh ? '8px 8px' : 'auto' }} />;
+  }
+  if (type === 'washFinishes') return <div className={`${compact ? 'h-9 w-9' : 'h-[76px] w-[88px]'} flex shrink-0 items-center justify-center rounded-lg border border-[#cde2dc] bg-gradient-to-br from-[#e7f3ef] to-[#c9e3dc]`}><svg width={compact ? 19 : 33} height={compact ? 19 : 33} viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c-5 7-10 12-10 19a10 10 0 0 0 20 0c0-7-5-12-10-19Z" fill="#62a998"/><path d="M15 24c0 3 2 5 5 5" fill="none" stroke="#eaf7f2" strokeWidth="2" strokeLinecap="round"/></svg></div>;
+  if (type === 'labels') return <div className={`${compact ? 'h-9 w-9' : 'h-[76px] w-[88px]'} flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#f0eee8] p-2`}><LabelPreview style={asset.style} compact={compact} /></div>;
+  return <div className={`${compact ? 'h-9 w-9' : 'h-[76px] w-[88px]'} flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#eef1eb] bg-gradient-to-br from-[#e8e9e6] to-[#c9cbc7] p-2`}><TrimPreview group={asset.group} compact={compact} /></div>;
+}
+
+function LabelPreview({ style = 'woven', compact = false }) {
+  if (style === 'hangtag') return <div className="relative flex h-full w-4/5 flex-col items-center justify-center rounded-sm bg-[#d9c7a2] text-center shadow-md"><span className="absolute top-1 h-1 w-1 rounded-full border border-[#9c8969]"/><span className={`font-black tracking-[0.1em] text-[#263754] ${compact ? 'text-[4px]' : 'text-[7px]'}`}>SAYRAB</span><span className={`mt-0.5 text-[#6d624f] ${compact ? 'text-[3px]' : 'text-[5px]'}`}>GARMENT STUDIO</span></div>;
+  if (style === 'size') return <div className="flex h-3/4 w-2/3 items-center justify-center rounded border border-[#cdd2d8] bg-white font-black text-[#263754] shadow-sm">{compact ? <span className="text-[8px]">M</span> : <span className="text-lg">M</span>}</div>;
+  if (style === 'care') return <div className="flex h-full w-4/5 flex-col justify-center rounded bg-white px-1.5 text-left shadow-sm"><span className={`font-black text-[#263754] ${compact ? 'text-[4px]' : 'text-[6px]'}`}>WASH WITH LIKE</span><span className={`mt-1 text-[#64748b] ${compact ? 'text-[3px]' : 'text-[5px]'}`}>COTTON · MADE WITH CARE</span><span className="mt-1 border-t border-[#d7dce1] pt-1 text-[5px] text-[#64748b]">30°  ◇  ♨</span></div>;
+  return <div className="flex h-3/4 w-4/5 flex-col items-center justify-center rounded bg-[#e9e4d8] px-1 text-center shadow-sm"><span className={`font-black tracking-[0.12em] text-[#263754] ${compact ? 'text-[4px]' : 'text-[7px]'}`}>SAYRAB</span><span className={`mt-0.5 text-[#6d7480] ${compact ? 'text-[3px]' : 'text-[5px]'}`}>ORIGINALS</span></div>;
+}
+
+function TrimPreview({ group = '', compact = false }) {
+  const size = compact ? 18 : 34;
+  if (group.toLowerCase().includes('zip')) return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><rect x="18" y="3" width="5" height="34" rx="2" fill="#515b63"/><path d="M15 7h11M15 13h11M15 19h11M15 25h11M15 31h11" stroke="#d3d8d9" strokeWidth="2"/><path d="M20 4v32" stroke="#f6f7f5" strokeWidth="1"/></svg>;
+  if (group.toLowerCase().includes('button') || group.toLowerCase().includes('eyelet') || group.toLowerCase().includes('rivet')) return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="#bdc3c4" stroke="#65717a" strokeWidth="2"/><circle cx="16" cy="17" r="1.5" fill="#525d63"/><circle cx="24" cy="17" r="1.5" fill="#525d63"/><circle cx="16" cy="23" r="1.5" fill="#525d63"/><circle cx="24" cy="23" r="1.5" fill="#525d63"/></svg>;
+  if (group.toLowerCase().includes('cord')) return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><path d="M8 5c13 2 10 28 24 30" fill="none" stroke="#404c54" strokeWidth="4" strokeLinecap="round"/><rect x="5" y="2" width="6" height="8" rx="2" fill="#c7ad83"/><rect x="29" y="30" width="7" height="8" rx="2" fill="#c7ad83"/></svg>;
+  if (group.toLowerCase().includes('cap')) return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><path d="M8 12h19v14H8z" fill="#a9b0b0" stroke="#58636a" strokeWidth="2"/><path d="M27 17h7v5h-7" fill="none" stroke="#58636a" strokeWidth="2"/><circle cx="15" cy="19" r="2" fill="#65717a"/><circle cx="22" cy="19" r="2" fill="#65717a"/></svg>;
+  return <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="12" width="30" height="16" rx="7" fill="#c6cbc7" stroke="#69736e" strokeWidth="2"/><path d="M9 16h22M9 20h22M9 24h22" stroke="#eef0ed" strokeWidth="1.5"/></svg>;
+}
+
+function libraryExampleReferences(item) {
+  const type = item.type.toLowerCase();
+  return importedCatalog.exampleProducts.filter((example) =>
+    toList(example[type]).some((name) => normalizeAssetName(name) === normalizeAssetName(item.name))
   );
 }
 
-function Field({ label, value, onChange, required = false }) {
-  return <label className="block text-[10px] font-black text-[#64748b]">{label}{required && <span className="ml-1 text-red-500">*</span>}<input required={required} value={value || ''} onChange={(e)=>onChange(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#e5e9e3] px-3 py-2.5 text-xs font-medium text-[#10182b] outline-none focus:border-[#89ca2e]" /></label>;
+function renderLibraryPreview(item) {
+  return <AssetPreview asset={item} type={item.type.toLowerCase()} fill />;
 }
 
-function CatalogPicker({ label, type, assets, selectedNames, selectedIds, product, examples, onChange }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [group, setGroup] = useState('All categories');
-  const selected = assets.filter((asset) => selectedIds.includes(asset.id) || selectedNames.some((name) => normalizeAssetName(name) === normalizeAssetName(asset.name)));
-  const groups = [...new Set(assets.map((asset) => asset.group))];
-  const filtered = assets.filter((asset) => {
-    const matchesGroup = group === 'All categories' || asset.group === group;
-    const matchesSearch = `${asset.id} ${asset.name} ${asset.group}`.toLowerCase().includes(search.toLowerCase());
-    return matchesGroup && matchesSearch;
-  });
-  const explicitUses = new Map(importedMaterials.explicitProductUses.map((item) => [item.assetId, item.use]));
-  const matchesExample = (asset) => examples.filter((example) => toList(example[type]).some((name) => normalizeAssetName(name) === normalizeAssetName(asset.name)));
-  const productContext = normalizeAssetName(`${product.title} ${product.category} ${product.styleName}`);
-  const exampleMatchesCurrentProduct = (example) => {
-    const exampleCategory = normalizeAssetName(example.category);
-    return exampleCategory.length > 3 && productContext.includes(exampleCategory);
-  };
-  const changeAsset = (asset, checked) => {
-    const next = checked ? [...selected, asset] : selected.filter((item) => item.id !== asset.id);
-    onChange([...new Map(next.map((item) => [item.id, item])).values()]);
-  };
-  return <section className="rounded-xl border border-[#e5e9e3] p-3">
-    <div className="flex items-start justify-between gap-3"><div><h3 className="text-[10px] font-black text-[#64748b]">{label}</h3><p className="mt-1 text-[9px] leading-4 text-[#64748b]">{selected.length} selected · {assets.length} captured options</p></div><button type="button" onClick={() => setOpen((value) => !value)} className="shrink-0 rounded-lg border border-[#d7e4d1] px-2.5 py-1.5 text-[9px] font-black text-[#367c35]">{open ? 'Close options' : 'Browse catalog'}</button></div>
-    {selected.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{selected.map((asset) => <span key={asset.id} className="rounded-full bg-[#89ca2e]/15 px-2 py-1 text-[8px] font-bold text-[#367c35]">{asset.id} · {asset.name}</span>)}</div>}
-    {open && <div className="mt-3 border-t border-[#eef1eb] pt-3">
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${label.toLowerCase()} by name or ID`} className="rounded-lg border border-[#e5e9e3] px-3 py-2 text-[10px] outline-none focus:border-[#89ca2e]"/><select value={group} onChange={(event) => setGroup(event.target.value)} className="rounded-lg border border-[#e5e9e3] bg-white px-2 py-2 text-[10px]"><option>All categories</option>{groups.map((item) => <option key={item}>{item}</option>)}</select></div>
-      <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-[#eef1eb]">{filtered.map((asset) => {
-        const checked = selected.some((item) => item.id === asset.id);
-        const exampleUses = matchesExample(asset);
-        const explicitUse = explicitUses.get(asset.id);
-        const productUseMatches = explicitUse && productContext.includes(normalizeAssetName(explicitUse));
-        return <label key={asset.id} className="flex cursor-pointer items-start gap-2.5 border-b border-[#f0f2ef] px-3 py-2.5 last:border-0 hover:bg-[#f7f9f5]">
-          <input type="checkbox" checked={checked} onChange={(event) => changeAsset(asset, event.target.checked)} className="mt-0.5 accent-[#367c35]"/>
-          {asset.image && <img src={asset.image} alt="" className="h-10 w-10 shrink-0 rounded-md bg-white object-contain p-1" loading="lazy" />}
-          <span className="min-w-0"><span className="block text-[10px] font-black text-[#10182b]">{asset.name}</span><span className="mt-0.5 block text-[9px] text-[#64748b]">{asset.id} · {asset.group}</span>
-            {explicitUse && <span className="mt-1 block text-[8px] font-bold text-[#367c35]">Source label: for {explicitUse}</span>}
-            {productUseMatches && <span className="mt-1 block text-[8px] font-bold text-[#367c35]">Source use matches this product</span>}
-            {exampleUses.map((example) => <span key={example.id} className="mt-1 block text-[8px] font-bold text-[#367c35]">{exampleMatchesCurrentProduct(example) ? 'Matched example' : 'Seen in example'}: {example.name}</span>)}
-          </span>
-        </label>;
-      })}{filtered.length === 0 && <p className="p-4 text-center text-[9px] text-[#64748b]">No catalog items match that search.</p>}</div>
-      <p className="mt-2 text-[8px] leading-4 text-[#64748b]">Product links are shown only where the source label or a captured example provided evidence. Other catalog entries remain selectable without an assumed product match.</p>
-    </div>}
-  </section>;
-}
+function LibraryView({ assetId, assets, query, setQuery, uploading, uploadAsset, onUseAsset, hasOpenDraft, onDeleteUpload }) {
+  const [view, setView] = useState('templates');
+  const filtered = assets.filter((asset) => (asset.name + ' ' + asset.group).toLowerCase().includes(query.toLowerCase()));
+  const catalog = <WorkspaceTemplateLibrary
+    assetId={assetId}
+    catalog={workspaceLibrary}
+    sourceIndex={importedLibraryIndex.categories}
+    renderPreview={renderLibraryPreview}
+    getReferences={libraryExampleReferences}
+  />;
 
-function SpecField({ label, value, onChange, hint, suggestions = [] }) {
-  const present = normalizeAssetName(value);
-  return <label className="block text-[10px] font-black text-[#64748b]">{label}<textarea value={value || ''} onChange={(e)=>onChange(e.target.value)} rows={2} className="mt-1.5 w-full resize-y rounded-xl border border-[#e5e9e3] px-3 py-2.5 text-xs font-medium text-[#10182b] outline-none focus:border-[#89ca2e]" />{hint && <span className="mt-1 block text-[9px] font-medium text-[#94a3b8]">{hint}</span>}{suggestions.filter((item)=>!present.includes(normalizeAssetName(item))).map((item)=><button key={item} type="button" onClick={()=>onChange(value ? `${value}, ${item}` : item)} className="mr-1 mt-2 rounded-full bg-[#89ca2e]/10 px-2 py-1 text-[8px] font-bold text-[#367c35]">+ {item}</button>)}</label>;
-}
+  if (assetId) return catalog;
 
-function LibraryView({ assets, query, setQuery, uploading, uploadAsset, onUseAsset, hasOpenDraft, onDeleteUpload }) {
-  const [view, setView] = useState('files');
-  const [templateCategory, setTemplateCategory] = useState('Fabrics');
-  const [expandedGroup, setExpandedGroup] = useState('');
-  const filtered = assets.filter((asset) => `${asset.name} ${asset.group}`.toLowerCase().includes(query.toLowerCase()));
-  const currentCategory = importedLibraryIndex.categories.find((item) => item.name === templateCategory);
-  const matchingAssets = (group) => assets.filter((asset) => `${asset.name} ${asset.group}`.toLowerCase().includes(group.toLowerCase()));
-  const structuredItems = templateCategory === 'Fabrics' ? catalogAssets.fabrics
-    : templateCategory === 'Trims' ? catalogAssets.trims
-      : templateCategory === 'Construction' ? catalogAssets.construction
-        : templateCategory === 'Packaging' ? catalogAssets.packaging : [];
-  const resourceType = templateCategory === 'Fabrics' ? 'fabrics'
-    : templateCategory === 'Trims' ? 'trims'
-      : templateCategory === 'Construction' ? 'construction'
-        : templateCategory === 'Packaging' ? 'packaging' : '';
-  const relevantProducts = (item, type) => importedCatalog.exampleProducts.filter((example) => toList(example[type]).some((name) => normalizeAssetName(name) === normalizeAssetName(item.name)));
-  const explicitUses = new Map(importedMaterials.explicitProductUses.map((item) => [item.assetId, item.use]));
+  const tabClass = (id) => 'rounded-xl px-4 py-2.5 text-sm font-bold ' + (view === id ? 'bg-[#10182b] text-white' : 'text-[#64748b] hover:bg-[#f7f9f5]');
   return <>
-    <SectionTitle eyebrow="Reference files" title="Library" description="Browse the local style catalog, your uploads, and captured fabric and trim options with their source IDs and observed product references." action={<label className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#367c35] px-4 py-3 text-xs font-black text-white ${uploading?'opacity-60':''}`}><Upload size={15}/>{uploading?'Uploading…':'Upload image'}<input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={uploadAsset}/></label>} />
-    <div className="flex gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-2"><button onClick={()=>setView('files')} className={`rounded-xl px-4 py-2.5 text-[11px] font-black ${view==='files'?'bg-[#10182b] text-white':'text-[#64748b]'}`}>Local files <span className="ml-1 opacity-70">{assets.length}</span></button><button onClick={()=>setView('templates')} className={`rounded-xl px-4 py-2.5 text-[11px] font-black ${view==='templates'?'bg-[#10182b] text-white':'text-[#64748b]'}`}>Catalog options</button></div>
-    {view === 'templates' ? <div className="grid gap-5 xl:grid-cols-[220px_1fr]"><nav className="flex gap-1 overflow-x-auto rounded-2xl border border-[#e5e9e3] bg-white p-2 xl:flex-col">{importedLibraryIndex.categories.map((item)=><button key={item.name} onClick={()=>{setTemplateCategory(item.name);setExpandedGroup('');}} className={`shrink-0 rounded-xl px-3 py-2.5 text-left text-[11px] font-black ${templateCategory===item.name?'bg-[#89ca2e]/20 text-[#367c35]':'text-[#64748b] hover:bg-[#f7f9f5]'}`}>{item.name}</button>)}</nav><div className="space-y-2">{currentCategory?.groups.map(([group, count])=>{const related = matchingAssets(group); const open = expandedGroup===group; const resources = structuredItems.filter((item) => item.group === group); return <section key={group} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><button onClick={()=>setExpandedGroup(open?'':group)} className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left"><span className="text-xs font-black text-[#10182b]">{group}</span><span className="rounded-lg bg-[#f7f9f5] px-2.5 py-1 text-[9px] font-black text-[#64748b]">{count} template assets</span></button>{open&&<div className="border-t border-[#eef1eb] px-4 py-3">{resources.length>0?<div className="divide-y divide-[#eef1eb] rounded-xl border border-[#eef1eb]">{resources.map((item)=><div key={item.id} className="grid gap-1 px-3 py-3 sm:grid-cols-[110px_1fr]"><span className="text-[9px] font-black text-[#367c35]">{item.id} · {item.group}</span><span><span className="block text-[10px] font-bold text-[#10182b]">{item.name}</span>{explicitUses.has(item.id)&&<span className="mt-1 block text-[9px] text-[#367c35]">Source label says: for {explicitUses.get(item.id)}</span>}{relevantProducts(item,resourceType).map((example)=><span key={example.id} className="mt-1 block text-[9px] font-bold text-[#367c35]">Observed in: {example.name}</span>)}</span></div>)}</div>:<p className="text-[10px] leading-5 text-[#64748b]">This source group lists {count} assets. Individual names are not in the captured product examples.</p>}{related.length>0&&<div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{related.map((asset,index)=><div key={`${asset.url}-${index}`} className="flex items-center gap-3 rounded-xl bg-[#f7f9f5] p-2"><img src={asset.url} alt={asset.name} className="h-12 w-12 rounded-lg bg-white object-contain p-1"/><span className="min-w-0"><span className="block truncate text-[10px] font-black text-[#10182b]">{asset.name}</span><span className="block truncate text-[9px] text-[#64748b]">Local file</span></span></div>)}</div>}{!resources.length&&templateCategory!=='Fabrics'&&templateCategory!=='Trims'&&<p className="mt-2 text-[10px] text-[#64748b]">No individual template entries were exposed for this source group.</p>}</div>}</section>;})}</div></div> : <>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-1.5" aria-label="Library view">
+        <button type="button" aria-pressed={view === 'templates'} onClick={() => setView('templates')} className={tabClass('templates')}>Catalog options</button>
+        <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')} className={tabClass('files')}>Local files <span className="ml-1 opacity-70">{assets.length}</span></button>
+      </div>
+      <label className={'inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#367c35] px-4 py-2.5 text-sm font-bold text-white ' + (uploading ? 'opacity-60' : '')}>
+        <Upload size={15} />{uploading ? 'Uploading…' : 'Upload image'}
+        <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={uploadAsset} />
+      </label>
+    </div>
+    {view === 'templates' ? catalog : <>
+      <SectionTitle title="Local files" description="Browse garment references and uploaded images." />
     <div className="flex items-center gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-3"><Search size={16} className="ml-2 text-[#94a3b8]"/><input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search products, materials, trims, labels…" className="w-full bg-transparent py-2 text-xs outline-none"/><span className="shrink-0 rounded-lg bg-[#f7f9f5] px-2 py-1 text-[10px] font-black text-[#64748b]">{filtered.length} files</span></div>
-    <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">{filtered.map((asset,index)=><article key={`${asset.url}-${index}`} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><div className="flex aspect-square items-center justify-center bg-[#f7f9f5] p-3"><img src={asset.url} alt={asset.name} loading="lazy" className="h-full w-full object-contain" /></div><div className="p-3"><p className="truncate text-[11px] font-black capitalize text-[#10182b]">{asset.name}</p><p className="mt-1 truncate text-[9px] font-bold uppercase tracking-wider text-[#64748b]">{asset.group}</p><div className="mt-3 flex flex-wrap gap-3">{hasOpenDraft && <button onClick={()=>onUseAsset(asset)} className="text-[10px] font-black text-[#367c35]">Add to open draft</button>}{asset.id && <button onClick={()=>onDeleteUpload(asset)} className="text-[10px] font-black text-red-600">Delete upload</button>}</div></div></article>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">{filtered.map((asset,index)=><article key={`${asset.url}-${index}`} className="overflow-hidden rounded-2xl border border-[#e5e9e3] bg-white"><div className="flex aspect-square items-center justify-center bg-[#f7f9f5] p-3"><CatalogImage src={asset.url} alt={asset.name} loading="lazy" className="h-full w-full object-contain" /></div><div className="p-3"><p className="truncate text-[11px] font-black capitalize text-[#10182b]">{asset.name}</p><p className="mt-1 truncate text-[9px] font-bold uppercase tracking-wider text-[#64748b]">{asset.group}</p><div className="mt-3 flex flex-wrap gap-3">{hasOpenDraft && <button onClick={()=>onUseAsset(asset)} className="text-[10px] font-black text-[#367c35]">Add to open draft</button>}{asset.id && <button onClick={()=>onDeleteUpload(asset)} className="text-[10px] font-black text-red-600">Delete upload</button>}</div></div></article>)}</div>
     </>}
   </>;
 }
+
 
 function ProcurementView({ tab, setTab, quotes, orders, loading, onChat }) {
   const sampleQuotes = quotes.filter((quote) => quote.orderType === 'sample');

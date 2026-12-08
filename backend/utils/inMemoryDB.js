@@ -533,7 +533,7 @@ export const inMemoryDB = {
   },
   uploads: {
     find: (filter = {}) => {
-      return [...mockUploads];
+      return mockUploads.filter((item) => !filter.owner || String(item.owner) === String(filter.owner));
     },
     create: (data) => {
       const newUpload = {

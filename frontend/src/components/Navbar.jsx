@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Menu, X, ShoppingBag, ShoppingCart, Sparkles, User, LogOut, Shield, ChevronDown } from 'lucide-react';
+import { Menu, X, ShoppingCart, Sparkles, User, LogOut, Shield, ChevronDown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { isFundraiserUser } from '../utils/format';
 import { useCartCount } from '../utils/cart';
@@ -31,6 +31,7 @@ export default function Navbar() {
     { to: '/', label: 'Home' },
     { to: '/start-campaign', label: 'Start a Campaign' },
     { to: '/store', label: 'Merch Store' },
+    { to: '/ai-mockup-generator', label: 'Design Studio' },
     { to: '/reviews', label: 'Reviews' },
     { to: '/about', label: 'About Us' },
   ];

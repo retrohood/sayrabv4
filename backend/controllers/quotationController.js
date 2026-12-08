@@ -127,6 +127,26 @@ export const lookupRate = async (req, res) => {
   }
 };
 
+// Read-only deterministic estimate for the live product-builder sidebar.
+// Unlike /calculate, this endpoint does not create or save a quotation.
+export const previewQuotation = async (req, res) => {
+  try {
+    const { designSpec = {}, quantity, pricingOptions = {} } = req.body;
+    const normalizedSpec = {
+      ...designSpec,
+      quantity: Number(quantity || designSpec.quantity || 1),
+      garment: {
+        ...(designSpec.garment || {}),
+        quantity: Number(quantity || designSpec.quantity || 1),
+      },
+    };
+    const estimate = generateQuotation(normalizedSpec, normalizedSpec.quantity, pricingOptions);
+    res.json({ estimate, indicative: true, source: 'sayrab_rate_engine' });
+  } catch (error) {
+    res.status(400).json({ message: error.message || 'Could not calculate estimate.' });
+  }
+};
+
 // ============================================================================
 // DUAL QUOTATION: Quotation A (Deterministic Engine) vs Quotation B (Gemini Market AI)
 // ============================================================================
