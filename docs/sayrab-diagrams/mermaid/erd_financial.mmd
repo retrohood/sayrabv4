@@ -1,0 +1,54 @@
+---
+title: ERD - Financial Management, Payouts and Platform Config (AS-IS)
+---
+erDiagram
+  ORGANIZATION ||--o{ WITHDRAWAL_REQUEST : requests
+  CAMPAIGN ||--o{ WITHDRAWAL_REQUEST : withdraws_from
+  MANUFACTURER ||--o{ WITHDRAWAL_REQUEST : receives
+  ORDER ||--o{ WITHDRAWAL_REQUEST : settles
+  QUOTATION ||--o{ WITHDRAWAL_REQUEST : settles
+  USER ||--o{ WITHDRAWAL_REQUEST : reviewed_by
+
+  WITHDRAWAL_REQUEST {
+    ObjectId _id PK
+    ObjectId organization FK
+    ObjectId campaign FK
+    ObjectId manufacturer FK
+    ObjectId order FK
+    ObjectId quotation FK
+    string recipientType
+    string accountHolderName
+    string bankName
+    string accountNumber
+    string status
+    number amount
+    number totalRevenue
+    number platformFee
+    number manufacturerShare
+    number organizationShare
+    date eligiblePayoutDate
+    string transactionId
+    ObjectId reviewedBy FK
+  }
+  PLATFORM_SETTINGS {
+    ObjectId _id PK
+    number platformCommission
+    number manufacturerShare
+    number organizationShare
+    number payoutDelayDays
+    number taxRate
+  }
+  PLATFORM_STATS {
+    ObjectId _id PK
+    number totalFundsRaised
+    number totalCampaignsSupported
+    number totalDonors
+    number emergencyCampaignsFunded
+  }
+  ADMIN_NOTIFICATION {
+    ObjectId _id PK
+    string type
+    string title
+    string severity
+    boolean isRead
+  }

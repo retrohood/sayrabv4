@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+title DFD Level 2 - Process 8.0 Financial Management and Payouts (AS-IS)
+
+rectangle "Fundraiser" as FR
+rectangle "Platform Admin" as AD
+rectangle "Manufacturer" as MF
+
+usecase "8.1\nRetrieve Eligible\nOrders & Donations" as P81
+usecase "8.2\nCompute Merchandise\n50/45/5 Split" as P82
+usecase "8.3\nValidate Campaign\nWithdrawal Eligibility" as P83
+usecase "8.4\nAdmin Payout Review\n& Disbursement" as P84
+
+database "Orders" as DS_O
+database "Donations (100% Direct)" as DS_D
+database "Campaigns" as DS_C
+database "WithdrawalRequests" as DS_W
+
+DS_O --> P81 : Paid Merch Orders
+DS_D --> P81 : 100% Direct Donations
+P81 --> P82 : Merchandise Revenue Only
+P82 --> DS_O : 50% Org Share Stored
+P82 --> MF : 45% Manufacturer Share
+P82 --> AD : 5% Platform Share
+
+FR --> P83 : Withdrawal Request
+DS_C --> P83 : Verified & Completed Check
+P83 --> DS_W : Store Request
+
+AD --> P84 : Review & Transfer Proof
+DS_W <--> P84
+P84 --> FR : Payout Status
+@enduml

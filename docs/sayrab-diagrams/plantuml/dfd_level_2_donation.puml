@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+title DFD Level 2 - Process 3.0 Donation Management (AS-IS)
+
+rectangle "Donor / Guest" as DN
+rectangle "Fundraiser" as FR
+
+usecase "3.1\nRetrieve Eligible\nCampaign" as P31
+usecase "3.2\nValidate Donor Role &\nCampaign Status" as P32
+usecase "3.3\nRecord Payment &\nDonation" as P33
+usecase "3.4\nUpdate Progress &\nReferral Stats" as P34
+usecase "3.5\nCheck Withdrawal\nEligibility" as P35
+
+database "Campaigns" as DS_C
+database "Donations" as DS_D
+database "Referrals" as DS_R
+
+DN --> P31 : Select Campaign
+DS_C --> P31
+P31 --> P32 : Campaign State
+DN --> P32 : Amount & Method
+P32 --> P33 : Eligible
+P33 --> DS_D : 100% Direct Donation
+P33 --> DN : Receipt Number
+P33 --> P34
+P34 --> DS_C : Increment amountRaised
+P34 --> DS_R : Update Referral Totals
+
+FR --> P35 : Check Eligibility
+DS_C --> P35
+P35 --> FR : Verified AND Completed Result
+@enduml

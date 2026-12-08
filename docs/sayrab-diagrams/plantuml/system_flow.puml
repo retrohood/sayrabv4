@@ -1,0 +1,47 @@
+@startuml
+title SAYRAB High-Level System Flow Diagram (AS-IS)
+
+start
+:Visitor Opens Public Website;
+
+if (Authentication Required?) then (Yes)
+  :Register / Login (JWT or Google OAuth);
+else (Browse Publicly)
+  :Browse Campaigns & Merch Store;
+endif
+
+fork
+  :Fundraiser Creates Campaign & Uploads Docs;
+  :Store Campaign in MongoDB;
+  if (Saved as Draft?) then (Yes)
+    :Private to Owner/Admin;
+  else (Submitted / Active)
+    :Publicly Visible (Pending Verification);
+    :Admin Receives Verification Request;
+    if (Admin Approves?) then (Yes)
+      :Status = Verified;
+    else (Reject / Suspend)
+      :Hidden & Donations Blocked;
+    endif
+  endif
+fork again
+  :Donor Selects Active or Pending Campaign;
+  :Submit Direct Donation (100% Campaign Credit);
+  :Record Donation & Increment amountRaised;
+  if (Campaign Verified AND Completed/Expired?) then (Yes)
+    :Fundraiser Requests Withdrawal;
+    :Admin Reviews & Releases Campaign Payout;
+  else (No)
+    :Withdrawal Blocked;
+  endif
+fork again
+  :Buyer Browses Store & Updates Cart;
+  :Select Saved Address & Complete Checkout;
+  :Create Order & Calculate 50/45/5 Revenue Split;
+  :Admin Assigns Order & Techpack to Manufacturer;
+  :Manufacturer Quotes, Produces Sample/Bulk & Ships;
+end fork
+
+:Sync Real-Time Metrics Across All 4 Dashboards\n(Fundraiser, Donor, Admin, Manufacturer);
+stop
+@enduml

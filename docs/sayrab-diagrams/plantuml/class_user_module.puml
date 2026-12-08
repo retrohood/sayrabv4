@@ -1,0 +1,75 @@
+@startuml
+title Class Diagram - User and Organization Module (AS-IS)
+
+class User {
+  +ObjectId _id
+  +String fullName
+  +String email
+  -String password
+  +String role
+  +String status
+  +ObjectId organizationId
+  +ObjectId manufacturerId
+  +SavedAddress[] savedAddresses
+  +String referralCode
+  +String referralPrivacy
+  +Boolean isVerifiedFundraiser
+  +matchPassword(enteredPassword) : Boolean
+  +toPublicJSON() : Object
+}
+
+class SavedAddress {
+  +ObjectId _id
+  +String recipientName
+  +String phone
+  +String street
+  +String apartment
+  +String city
+  +String state
+  +String postalCode
+  +String country
+  +Boolean isDefault
+}
+
+class Organization {
+  +ObjectId _id
+  +String name
+  +String slug
+  +String category
+  +ObjectId leader
+  +ObjectId[] members
+  +String status
+  +Object bankDetails
+  +Number totalRevenue
+  +Number totalRaised
+  +Number pendingPayoutBalance
+  +Number paidOutAmount
+}
+
+class AuthController {
+  +registerDonor(req, res)
+  +registerFundraiser(req, res)
+  +registerManufacturer(req, res)
+  +login(req, res)
+  +getProfile(req, res)
+  +updateProfile(req, res)
+  +getAddresses(req, res)
+  +addAddress(req, res)
+  +setDefaultAddress(req, res)
+}
+
+class AuthMiddleware {
+  +protect(req, res, next)
+  +optionalAuth(req, res, next)
+  +authorize(...roles)
+  +requireFundraiser(req, res, next)
+  +requireAdmin(req, res, next)
+}
+
+User "1" *-- "0..*" SavedAddress : embeds
+User "1" --> "0..1" Organization : leads
+Organization "1" --> "0..*" User : members
+AuthController ..> User
+AuthController ..> Organization
+AuthMiddleware ..> User
+@enduml

@@ -1,0 +1,32 @@
+---
+title: Activity Diagram B - Donation and Withdrawal (AS-IS)
+---
+flowchart TD
+  S([Start]) --> D1[Donor Opens Public Campaign]
+  D1 --> D2{Account Role Check}
+  D2 -->|Fundraiser Role| ErrRole[Block Donation - 403 Forbidden]
+  ErrRole --> E([End])
+  D2 -->|Guest or Donor| CCheck{Campaign Active & Not Concluded?}
+  CCheck -->|Draft/Rejected/Suspended/Expired| ErrCamp[Block Donation - 400 Inactive/Concluded]
+  ErrCamp --> E
+  CCheck -->|Active / Pending Verification| D3[Enter Amount, Payment Method, Optional Referral]
+  D3 --> S1[Record Donation & Generate Receipt Number]
+  S1 --> S2[Increment amountRaised & donorCount]
+  S2 --> LCheck{amountRaised >= fundingGoal OR endDate passed?}
+  LCheck -->|Yes| L1[Update lifecycleStatus = goal_achieved or expired]
+  LCheck -->|No| L2[Remain lifecycleStatus = active]
+  L2 --> E
+
+  L1 --> F1[Fundraiser Requests Withdrawal]
+  F1 --> W1{Condition 1: verificationStatus == verified?}
+  W1 -->|No| WBlock1[Reject 403 - Verification Required]
+  WBlock1 --> E
+  W1 -->|Yes| W2{Condition 2: Campaign Completed or Expired?}
+  W2 -->|No| WBlock2[Reject 400 - Campaign Still Active]
+  WBlock2 --> E
+  W2 -->|Yes| W3{Duplicate Active Request?}
+  W3 -->|Yes| WBlock3[Reject 400 - Already Requested]
+  WBlock3 --> E
+  W3 -->|No| W4[Create WithdrawalRequest: status = requested]
+  W4 --> A1[Admin Reviews & Marks Paid]
+  A1 --> E

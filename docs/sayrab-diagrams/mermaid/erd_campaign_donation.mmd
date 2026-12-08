@@ -1,0 +1,104 @@
+---
+title: ERD - User, Organization, Campaign and Donation (AS-IS)
+---
+erDiagram
+  USER ||--o{ SAVED_ADDRESS : embeds
+  USER ||--o| ORGANIZATION : leads
+  ORGANIZATION ||--o{ USER : members
+  USER ||--o{ CAMPAIGN : organizes
+  ORGANIZATION ||--o{ CAMPAIGN : hosts
+  CAMPAIGN ||--o{ DONATION : receives
+  USER ||--o{ DONATION : donates
+  USER ||--o{ DONATION : refers
+  USER ||--o{ REFERRAL : owns
+  CAMPAIGN ||--o{ REFERRAL : tracked_in
+  USER ||--o{ REVIEW : writes
+  CAMPAIGN ||--o{ REVIEW : receives
+  USER ||--o{ UPLOAD : owns
+
+  USER {
+    ObjectId _id PK
+    string fullName
+    string email UK
+    string password
+    string googleId UK
+    string role
+    string status
+    ObjectId organizationId FK
+    string referralCode UK
+    boolean isVerifiedFundraiser
+  }
+  SAVED_ADDRESS {
+    ObjectId _id PK
+    string recipientName
+    string phone
+    string street
+    string city
+    string state
+    string country
+    boolean isDefault
+  }
+  ORGANIZATION {
+    ObjectId _id PK
+    string name
+    string slug UK
+    ObjectId leader FK
+    string status
+    string registrationNumber
+    number totalRaised
+  }
+  CAMPAIGN {
+    ObjectId _id PK
+    string title
+    string slug UK
+    string category
+    number fundingGoal
+    number amountRaised
+    date startDate
+    date endDate
+    ObjectId organizer FK
+    ObjectId organization FK
+    string verificationStatus
+    string lifecycleStatus
+    string status
+    boolean isEmergency
+    boolean isFeatured
+  }
+  DONATION {
+    ObjectId _id PK
+    ObjectId campaign FK
+    ObjectId donor FK
+    string donorName
+    number amount
+    string paymentMethod
+    boolean isAnonymous
+    ObjectId referredBy FK
+    string receiptNumber UK
+    string status
+  }
+  REFERRAL {
+    ObjectId _id PK
+    ObjectId user FK
+    ObjectId campaign FK
+    string referralCode
+    number clickCount
+    number donationCount
+    number amountRaised
+  }
+  REVIEW {
+    ObjectId _id PK
+    ObjectId author FK
+    ObjectId campaign FK
+    string campaignName
+    number rating
+    string feedback
+    boolean isModerated
+    boolean isPublished
+  }
+  UPLOAD {
+    ObjectId _id PK
+    ObjectId owner FK
+    string name
+    string url
+    string category
+  }

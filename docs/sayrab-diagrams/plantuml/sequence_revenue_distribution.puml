@@ -1,0 +1,29 @@
+@startuml
+title SSD 8 - Merchandise Revenue Distribution (AS-IS)
+actor "Buyer / Donor" as B
+participant ":SAYRAB System" as SYS
+actor "Platform Admin" as A
+actor "Manufacturer" as M
+actor "Fundraiser" as F
+
+B -> SYS : completeMerchandiseOrder(total, paymentStatus = paid)
+SYS -> SYS : calculateRevenueSplit(total)
+note right of SYS
+  50% Organization
+  45% Manufacturer
+  5% Sayrab Platform
+end note
+SYS -> SYS : store Order.revenueSplit & credit 50% to Campaign
+
+A -> SYS : getPayoutsAndOverview()
+SYS --> A : return 50/45/5 Split Metrics
+
+M -> SYS : getPayments()
+SYS --> M : return Earned Share (45% of Paid Assigned Orders)
+
+F -> SYS : getManagerPayouts(managerId)
+SYS --> F : return Campaign Balance & Split Summary
+
+A -> SYS : reviewPayout(withdrawalId, status = paid)
+SYS --> A : 200 Payout Completed
+@enduml

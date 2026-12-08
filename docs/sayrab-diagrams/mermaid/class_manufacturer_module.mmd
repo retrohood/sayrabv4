@@ -1,0 +1,99 @@
+---
+title: Class Diagram - Manufacturer and Quotation Module (AS-IS)
+---
+classDiagram
+  class Manufacturer {
+    +ObjectId _id
+    +String name
+    +String companyName
+    +String email
+    +String[] specialties
+    +Number capacityPerMonth
+    +String status
+    +Object performance
+  }
+  class Quotation {
+    +ObjectId _id
+    +ObjectId owner
+    +ObjectId campaign
+    +String orderType
+    +Number quantity
+    +Mixed designSpec
+    +Mixed calculation
+    +ObjectId assignedManufacturer
+    +Mixed manufacturerProposal
+    +String status
+    +String payoutStatus
+  }
+  class QuotationMessage {
+    +ObjectId _id
+    +ObjectId quotation
+    +ObjectId fundraiser
+    +ObjectId manufacturer
+    +ObjectId senderId
+    +String senderRole
+    +String message
+    +Boolean isRead
+  }
+  class Techpack {
+    +ObjectId _id
+    +String title
+    +ObjectId campaign
+    +ObjectId design
+    +ObjectId product
+    +String version
+    +Mixed measurements
+    +String[] materials
+    +String status
+    +ObjectId assignedManufacturer
+  }
+  class SampleProduction {
+    +ObjectId _id
+    +ObjectId techpack
+    +ObjectId campaign
+    +ObjectId manufacturer
+    +String status
+    +Object[] samplePhotos
+    +String courier
+    +String trackingNumber
+  }
+  class ManufacturerController {
+    +getOverview(req, res)
+    +getProductionOrders(req, res)
+    +acceptOrRejectOrder(req, res)
+    +updateOrderStatus(req, res)
+    +actionTechpack(req, res)
+    +updateSample(req, res)
+    +generateShipment(req, res)
+    +getPayments(req, res)
+  }
+  class QuotationController {
+    +analyzeStep1(req, res)
+    +analyzeStep2(req, res)
+    +calculateDualQuotation(req, res)
+    +submitForReview(req, res)
+    +assignToManufacturer(req, res)
+    +respondManufacturerProposal(req, res)
+    +acceptProposal(req, res)
+    +startProduction(req, res)
+  }
+  class GeminiTechPackService {
+    +extractTechPackInfo(params)
+    +identifyLogosAndEmbellishments(params)
+    +generateGeminiMarketQuotation(params)
+  }
+  class PricingEngine {
+    +generateQuotation(designSpec, quantity, options)
+    +calculateSingleQuote(designSpec, qty)
+  }
+
+  Quotation "1" --> "0..*" QuotationMessage : has
+  Manufacturer "0..1" --> "0..*" Quotation : quotes
+  Manufacturer "0..1" --> "0..*" Techpack : assigned
+  Techpack "1" --> "0..*" SampleProduction : spawns
+  ManufacturerController ..> Manufacturer : queries
+  ManufacturerController ..> Techpack : updates
+  ManufacturerController ..> SampleProduction : updates
+  QuotationController ..> Quotation : manages
+  QuotationController ..> GeminiTechPackService : calls
+  QuotationController ..> PricingEngine : calls

@@ -1,0 +1,39 @@
+---
+title: DFD Level 2 - Process 6/7 Manufacturer and Fulfillment Management (AS-IS)
+---
+flowchart LR
+  FR[Fundraiser]
+  AD[Platform Admin]
+  MF[Manufacturer]
+  DN[Donor / Buyer]
+  AI[Google Gemini AI]
+
+  P61((6.1 Techpack &\nQuotation Intake))
+  P62((6.2 Dual Costing &\nMaker Proposal))
+  P63((6.3 Sample & Bulk\nProduction))
+  P64((6.4 Shipping &\nDelivery Tracking))
+
+  DS_T[(Techpacks)]
+  DS_Q[(Quotations & Messages)]
+  DS_S[(SampleProductions)]
+  DS_O[(Orders)]
+
+  FR -->|Upload Techpack / Specs| P61
+  P61 <--> AI
+  P61 --> DS_T
+  P61 --> DS_Q
+  AD -->|Assign Manufacturer| P62
+  DS_Q <--> P62
+  MF -->|Submit Proposal| P62
+  FR -->|Accept Proposal| P62
+  P62 -->|Create / Update Order| DS_O
+
+  MF -->|Update Sample & Bulk Progress| P63
+  DS_T --> P63
+  P63 <--> DS_S
+  P63 <--> DS_O
+
+  MF -->|Generate Shipment & Tracking| P64
+  P64 <--> DS_O
+  P64 -->|Tracking & Delivery Status| DN
+  P64 -->|Fulfillment Updates| AD

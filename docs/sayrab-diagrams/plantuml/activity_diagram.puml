@@ -1,0 +1,44 @@
+@startuml
+title SAYRAB Master Activity Diagram Overview (AS-IS)
+
+|Fundraiser|
+start
+:Login & Open Dashboard;
+:Create Campaign / Upload Media;
+:Submit Instant Quotation / Techpack;
+
+|System|
+:Store Campaign (Draft or Active Pending Verification);
+
+|Admin|
+:Review Campaign & Organization Docs;
+if (Approve?) then (Yes)
+  :Set verificationStatus = verified;
+else (Reject)
+  :Set verificationStatus = rejected;
+endif
+
+|Donor / Buyer|
+if (Action?) then (Direct Donation)
+  :Select Active/Pending Campaign;
+  :Submit Payment (100% Campaign Credit);
+else (Merchandise Purchase)
+  :Add Product to Cart & Select Address;
+  :Checkout & Create Order (50/45/5 Split);
+endif
+
+|Manufacturer|
+:Receive Assigned Order & Techpack;
+:Submit Proposal & Produce Sample/Bulk;
+:Ship Order & Update Tracking Number;
+
+|Fundraiser|
+if (Campaign Verified AND Completed?) then (Yes)
+  :Submit Withdrawal Request;
+  |Admin|
+  :Verify & Process Payout;
+else (No)
+  :Withdrawal Blocked;
+endif
+stop
+@enduml

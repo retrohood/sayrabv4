@@ -1,0 +1,82 @@
+---
+title: DFD Level 1 - SAYRAB System Decomposition (AS-IS)
+---
+flowchart LR
+  FR[Fundraiser]
+  DN[Donor / Buyer]
+  AD[Platform Admin]
+  MF[Manufacturer]
+  AI[Google Gemini AI]
+
+  P1((1.0 User & Auth\nManagement))
+  P2((2.0 Campaign\nManagement))
+  P3((3.0 Donation &\nReferral Mgmt))
+  P4((4.0 Merchandise &\nStore Mgmt))
+  P5((5.0 Cart & Order\nProcessing))
+  P6((6.0 Quotation &\nManufacturing))
+  P7((7.0 Shipping &\nLogistics))
+  P8((8.0 Financial Mgmt\n& Payouts))
+  P9((9.0 Reporting &\nNotifications))
+
+  DS_U[(D1: Users & Addresses)]
+  DS_ORG[(D2: Organizations)]
+  DS_C[(D3: Campaigns)]
+  DS_D[(D4: Donations & Referrals)]
+  DS_P[(D5: Products, Stores, Designs)]
+  DS_CART[(D6: Client Cart Storage)]
+  DS_O[(D7: Orders)]
+  DS_M[(D8: Manufacturers, Techpacks,\nQuotations, Samples)]
+  DS_W[(D9: WithdrawalRequests)]
+  DS_N[(D10: AdminNotifications)]
+
+  FR -->|Credentials, Profile| P1
+  DN -->|Credentials, Saved Addresses| P1
+  P1 <--> DS_U
+  P1 <--> DS_ORG
+
+  FR -->|Campaign Data & Docs| P2
+  AD -->|Approve / Reject Campaign| P2
+  P2 <--> DS_C
+  P2 -->|Public Campaigns| DN
+
+  DN -->|Donation & Referral| P3
+  P3 <--> DS_D
+  P3 -->|Increment amountRaised| DS_C
+  P3 -->|Receipt| DN
+
+  FR -->|Store, Designs, Products| P4
+  P4 <--> DS_P
+  P4 -->|Catalog| DN
+
+  DN -->|Cart Items, Checkout| P5
+  P5 <--> DS_CART
+  P5 <--> DS_U
+  P5 -->|Create Order + 50/45/5 Split| DS_O
+  P5 -->|Credit 50% Org Share| DS_C
+
+  FR -->|Techpack Image & Specs| P6
+  P6 <--> AI
+  AD -->|Assign Maker & Review Techpack| P6
+  MF -->|Proposal, Production Status| P6
+  P6 <--> DS_M
+  P6 <--> DS_O
+
+  MF -->|Courier & Tracking| P7
+  P7 <--> DS_O
+  P7 -->|Shipment Updates| DN
+  P7 -->|Logistics Status| AD
+
+  FR -->|Withdrawal Request| P8
+  DS_C -->|Verified & Completed Check| P8
+  DS_O -->|Paid 50/45/5 Orders| P8
+  P8 <--> DS_W
+  AD -->|Approve / Mark Paid| P8
+  P8 -->|45% Earnings| MF
+
+  DS_C --> P9
+  DS_O --> P9
+  DS_W --> P9
+  P9 <--> DS_N
+  P9 -->|Analytics & Alerts| AD
+  P9 -->|Analytics| FR
+  P9 -->|Analytics| MF

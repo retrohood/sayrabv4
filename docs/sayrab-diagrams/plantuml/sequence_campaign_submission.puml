@@ -1,0 +1,23 @@
+@startuml
+title SSD 2 - Create and Submit Campaign (AS-IS)
+actor "Fundraiser" as F
+participant ":SAYRAB System" as SYS
+
+F -> SYS : openCreateCampaign()
+SYS --> F : returnCampaignCategories & Form
+F -> SYS : uploadSupportingDocuments(files)
+SYS --> F : returnDocumentURLs
+F -> SYS : submitCampaign(title, category, location, goal, endDate, purpose, status)
+SYS -> SYS : validateCampaignInput()
+
+alt Validation Fails
+  SYS --> F : 400 Validation Error
+else Saved as Draft (status = draft)
+  SYS -> SYS : storeCampaign(status = draft)
+  SYS --> F : 201 Draft Saved (Private)
+else Submitted (status = active)
+  SYS -> SYS : storeCampaign(status = active, verificationStatus = pending_verification)
+  SYS -> SYS : updateAdminPendingQueue()
+  SYS --> F : 201 Published (Pending Verification Badge)
+end
+@enduml

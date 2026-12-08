@@ -1,0 +1,52 @@
+@startuml
+title Activity Diagram B - Donation and Withdrawal (AS-IS)
+
+|Donor|
+start
+:Open Public Campaign Detail Page;
+:Select Amount, Payment Method & Optional Referral;
+
+|System|
+if (User is Fundraiser?) then (Yes)
+  :Return 403 Forbidden (Fundraisers Cannot Donate);
+  stop
+endif
+if (Campaign Inactive, Rejected, or Concluded?) then (Yes)
+  :Return 400 Error (Donations Not Accepted);
+  stop
+endif
+:Create Donation Record & Receipt Number;
+:Increment Campaign amountRaised & donorCount;
+:Update Referral Stats (if ref provided);
+:Run updateCampaignLifecycle();
+if (amountRaised >= fundingGoal?) then (Yes)
+  :Set lifecycleStatus = goal_achieved;
+elseif (endDate < now?) then (Yes)
+  :Set lifecycleStatus = expired;
+else (No)
+  :Remain lifecycleStatus = active;
+  stop
+endif
+
+|Fundraiser|
+:Open Withdrawals Tab & Submit Bank/Wallet Details;
+
+|System|
+if (Campaign Verified?) then (No)
+  :Return 403 (Must Be Verified by Admin);
+  stop
+elseif (Campaign Completed / Goal Achieved / Expired?) then (No)
+  :Return 400 (Must Reach Goal or Deadline);
+  stop
+elseif (Existing Non-Rejected Request?) then (Yes)
+  :Return 400 (Duplicate Request);
+  stop
+else (Eligible)
+  :Create WithdrawalRequest (status = requested);
+endif
+
+|Admin|
+:Review Withdrawal & Upload Transfer Proof;
+:Update Status to Paid;
+stop
+@enduml

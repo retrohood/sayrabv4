@@ -1,0 +1,168 @@
+@startuml
+title SAYRAB Conceptual Domain Model (AS-IS)
+hide methods
+
+class User {
+  fullName
+  email
+  role
+  status
+  referralCode
+}
+class SavedAddress {
+  recipientName
+  street
+  city
+  country
+  isDefault
+}
+class Organization {
+  name
+  status
+  registrationNumber
+  bankDetails
+}
+class Campaign {
+  title
+  category
+  fundingGoal
+  amountRaised
+  verificationStatus
+  lifecycleStatus
+  status
+}
+class SupportingDocument {
+  type
+  filename
+  url
+}
+class Donation {
+  amount
+  paymentMethod
+  receiptNumber
+  status
+}
+class ReferralLink {
+  referralCode
+  clickCount
+  donationCount
+  amountRaised
+}
+class Store {
+  storeName
+  merchType
+  isActive
+}
+class Product {
+  name
+  category
+  price
+  stock
+  branding
+}
+class ProductDesign {
+  prompt
+  generatedImages
+  status
+  approvedImage
+}
+class Cart <<ClientLocalStorage>> {
+  items
+}
+class Order {
+  orderType
+  total
+  paymentStatus
+  orderStatus
+  productionStatus
+  shippingStatus
+}
+class OrderItem {
+  name
+  quantity
+  price
+  size
+  color
+}
+class RevenueSplit {
+  organization_50pct
+  manufacturer_45pct
+  sayrab_5pct
+}
+class Manufacturer {
+  name
+  companyName
+  specialties
+  capacityPerMonth
+  status
+}
+class Quotation {
+  projectName
+  orderType
+  quantity
+  designSpec
+  calculation
+  status
+}
+class Techpack {
+  title
+  version
+  measurements
+  materials
+  status
+}
+class SampleProduction {
+  status
+  samplePhotos
+  courier
+  trackingNumber
+}
+class WithdrawalRequest {
+  recipientType
+  amount
+  status
+  eligiblePayoutDate
+}
+class Review {
+  campaignName
+  rating
+  feedback
+  isPublished
+}
+class AdminNotification {
+  type
+  title
+  severity
+  isRead
+}
+
+User "1" *-- "0..*" SavedAddress : maintains
+User "1" --> "0..1" Organization : leads
+Organization "1" --> "0..*" Campaign : hosts
+User "1" --> "0..*" Campaign : creates
+Campaign "1" *-- "0..*" SupportingDocument : attaches
+User "0..1" --> "0..*" Donation : makes
+Campaign "1" --> "0..*" Donation : receives
+User "1" --> "0..*" ReferralLink : generates
+Campaign "1" --> "0..*" ReferralLink : tracked by
+User "1" --> "0..1" Store : owns
+Campaign "1" --> "0..*" Product : promotes
+Campaign "1" --> "0..*" ProductDesign : has
+User "1" --> "0..1" Cart : manages
+User "1" --> "0..*" Order : places
+Order "1" *-- "1..*" OrderItem : contains
+Order "1" *-- "1" RevenueSplit : allocates
+OrderItem "0..*" --> "0..1" Product : references
+Campaign "0..1" --> "0..*" Order : benefits from
+Manufacturer "1" --> "0..*" Order : fulfills
+User "1" --> "0..*" Quotation : requests
+Manufacturer "0..1" --> "0..*" Quotation : quotes
+Campaign "0..1" --> "0..*" Techpack : specifies
+Manufacturer "0..1" --> "0..*" Techpack : assigned
+Techpack "1" --> "0..*" SampleProduction : produces
+Campaign "0..1" --> "0..*" WithdrawalRequest : withdraws from
+Manufacturer "0..1" --> "0..*" WithdrawalRequest : receives payout
+User "1" --> "0..*" Review : authors
+Campaign "1" --> "0..*" Review : reviewed in
+AdminNotification "0..*" ..> "1" Campaign : alerts admin
+@enduml

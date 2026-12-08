@@ -1,0 +1,151 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+title SAYRAB System Use Case Diagram (AS-IS)
+
+actor "Guest Visitor" as GV
+actor "Fundraiser /\nOrg Leader" as FR
+actor "Donor / Buyer" as DN
+actor "Platform Admin" as AD
+actor "Manufacturer" as MF
+actor "Google Gemini\nAI Service" as AI <<External>>
+
+rectangle "SAYRAB Fundraising & Merchandise Platform" {
+  package "Public Website" {
+    usecase "Browse & Search Campaigns" as UC_BROWSE
+    usecase "Filter & Sort Campaigns" as UC_FILTER
+    usecase "View Campaign Details" as UC_CDETAIL
+    usecase "Browse Merchandise Store" as UC_STORE
+    usecase "View Product Details" as UC_PDETAIL
+    usecase "Register Account" as UC_REG
+    usecase "Login / Google OAuth" as UC_LOGIN
+  }
+
+  package "User Module - Fundraiser" {
+    usecase "Manage Account & Profile" as UC_FPROF
+    usecase "Create & Save Draft Campaign" as UC_CCREATE
+    usecase "Submit Campaign for Verification" as UC_CSUBMIT
+    usecase "Manage Campaigns" as UC_CMANAGE
+    usecase "Upload Media Assets" as UC_UPLOAD
+    usecase "Generate & Approve Mockup Designs" as UC_DESIGN
+    usecase "Open & Manage Online Store" as UC_OSTORE
+    usecase "View Campaign Progress & Analytics" as UC_CPROG
+    usecase "Manage Bulk & Sample Orders" as UC_BULK
+    usecase "Submit Instant Quotation" as UC_IQUOTE
+    usecase "Review Manufacturer Proposals & Chat" as UC_VQUOTE
+    usecase "Request Campaign Withdrawal" as UC_WITHDRAW
+    usecase "Submit Post-Campaign Review" as UC_REVIEWSUB
+  }
+
+  package "User Module - Donor / Buyer" {
+    usecase "Donate to Campaign" as UC_DONATE
+    usecase "Share Campaign & Referral Link" as UC_SHARE
+    usecase "View Referral Leaderboard" as UC_LEADER
+    usecase "Manage Shopping Cart" as UC_CART
+    usecase "Manage Saved Delivery Addresses" as UC_ADDR
+    usecase "Complete Merchandise Checkout" as UC_CHECKOUT
+    usecase "View Donation History & Receipts" as UC_DHIST
+    usecase "View Supported Campaigns" as UC_SUPP
+    usecase "Track Merchandise Orders" as UC_TRACK
+    usecase "Manage Notification Preferences" as UC_DNOTIF
+  }
+
+  package "Admin Module" {
+    usecase "Manage & Verify Organizations" as UC_AORG
+    usecase "Manage Users & Status" as UC_AUSER
+    usecase "Review, Approve & Reject Campaigns" as UC_AREV
+    usecase "Manage Emergency & Featured Flags" as UC_AEMERG
+    usecase "Monitor Orders & Process Refunds" as UC_AORD
+    usecase "Monitor & Flag Transactions" as UC_ATXN
+    usecase "Review & Process 50/45/5 Payouts" as UC_APAY
+    usecase "Manage Manufacturers" as UC_AMAN
+    usecase "Review Techpacks & Assign Makers" as UC_ATECH
+    usecase "Monitor Production & Shipping" as UC_APROD
+    usecase "View Platform Reports" as UC_AREP
+    usecase "View Admin Notifications" as UC_ANOTIF
+    usecase "Manage Platform Settings" as UC_ASET
+  }
+
+  package "Manufacturer Module" {
+    usecase "Manage Manufacturer Profile" as UC_MPROF
+    usecase "View & Submit Quotation Proposals" as UC_MQUOTE
+    usecase "Accept / Reject Assigned Orders" as UC_MORD
+    usecase "Access & Action Techpacks" as UC_MTECH
+    usecase "Manage Sample & Bulk Production" as UC_MPROD
+    usecase "Update Shipping & Tracking" as UC_MSHIP
+    usecase "View Payments & 45% Split" as UC_MPAY
+    usecase "View Production Reports" as UC_MREP
+    usecase "View Notifications" as UC_MNOTIF
+  }
+}
+
+GV --> UC_BROWSE
+GV --> UC_FILTER
+GV --> UC_CDETAIL
+GV --> UC_STORE
+GV --> UC_PDETAIL
+GV --> UC_REG
+GV --> UC_LOGIN
+
+FR --> UC_LOGIN
+FR --> UC_FPROF
+FR --> UC_CCREATE
+FR --> UC_CSUBMIT
+FR --> UC_CMANAGE
+FR --> UC_UPLOAD
+FR --> UC_DESIGN
+FR --> UC_OSTORE
+FR --> UC_CPROG
+FR --> UC_BULK
+FR --> UC_IQUOTE
+FR --> UC_VQUOTE
+FR --> UC_WITHDRAW
+FR --> UC_REVIEWSUB
+
+DN --> UC_LOGIN
+DN --> UC_BROWSE
+DN --> UC_CDETAIL
+DN --> UC_DONATE
+DN --> UC_SHARE
+DN --> UC_LEADER
+DN --> UC_STORE
+DN --> UC_PDETAIL
+DN --> UC_CART
+DN --> UC_ADDR
+DN --> UC_CHECKOUT
+DN --> UC_DHIST
+DN --> UC_SUPP
+DN --> UC_TRACK
+DN --> UC_DNOTIF
+
+AD --> UC_LOGIN
+AD --> UC_AORG
+AD --> UC_AUSER
+AD --> UC_AREV
+AD --> UC_AEMERG
+AD --> UC_AORD
+AD --> UC_ATXN
+AD --> UC_APAY
+AD --> UC_AMAN
+AD --> UC_ATECH
+AD --> UC_APROD
+AD --> UC_AREP
+AD --> UC_ANOTIF
+AD --> UC_ASET
+
+MF --> UC_LOGIN
+MF --> UC_MPROF
+MF --> UC_MQUOTE
+MF --> UC_MORD
+MF --> UC_MTECH
+MF --> UC_MPROD
+MF --> UC_MSHIP
+MF --> UC_MPAY
+MF --> UC_MREP
+MF --> UC_MNOTIF
+
+UC_CSUBMIT ..> UC_CCREATE : <<include>>
+UC_CHECKOUT ..> UC_CART : <<include>>
+UC_CHECKOUT ..> UC_ADDR : <<include>>
+UC_IQUOTE --> AI : Techpack Analysis
+@enduml

@@ -1,0 +1,219 @@
+---
+title: SAYRAB Unified Database ERD - All 20 Collections (AS-IS)
+---
+erDiagram
+  USER ||--o{ SAVED_ADDRESS : embeds
+  USER ||--o| ORGANIZATION : leads
+  ORGANIZATION ||--o{ USER : members
+  USER ||--o| MANUFACTURER : linked_to
+  ORGANIZATION ||--o{ CAMPAIGN : hosts
+  USER ||--o{ CAMPAIGN : organizes
+  CAMPAIGN ||--o{ DONATION : receives
+  USER ||--o{ DONATION : donates
+  USER ||--o{ DONATION : refers
+  USER ||--o{ REFERRAL : creates
+  CAMPAIGN ||--o{ REFERRAL : tracks
+  USER ||--o{ REVIEW : authors
+  CAMPAIGN ||--o{ REVIEW : reviewed_in
+  PRODUCT ||--o{ REVIEW : product_review
+  USER ||--o{ UPLOAD : owns
+  USER ||--o| STORE : owns
+  CAMPAIGN ||--o{ PRODUCT : promotes
+  USER ||--o{ PRODUCT : creates
+  CAMPAIGN ||--o{ DESIGN : has
+  USER ||--o{ DESIGN : requests
+  USER ||--o{ ORDER : places
+  USER ||--o{ ORDER : fundraiser_for
+  CAMPAIGN ||--o{ ORDER : associated_with
+  QUOTATION ||--o{ ORDER : spawns
+  MANUFACTURER ||--o{ ORDER : assigned_to
+  ORDER ||--|{ ORDER_ITEM : embeds
+  PRODUCT ||--o{ ORDER_ITEM : ordered_in
+  USER ||--o{ QUOTATION : owns
+  CAMPAIGN ||--o{ QUOTATION : for
+  MANUFACTURER ||--o{ QUOTATION : assigned_to
+  QUOTATION ||--o{ QUOTATION_MESSAGE : threads
+  USER ||--o{ QUOTATION_MESSAGE : sends
+  MANUFACTURER ||--o{ QUOTATION_MESSAGE : participates
+  CAMPAIGN ||--o{ TECHPACK : specifies
+  DESIGN ||--o{ TECHPACK : sourced_from
+  PRODUCT ||--o{ TECHPACK : for_product
+  USER ||--o{ TECHPACK : designed_or_reviewed
+  MANUFACTURER ||--o{ TECHPACK : assigned_to
+  TECHPACK ||--o{ SAMPLE_PRODUCTION : spawns
+  CAMPAIGN ||--o{ SAMPLE_PRODUCTION : for
+  PRODUCT ||--o{ SAMPLE_PRODUCTION : for
+  MANUFACTURER ||--o{ SAMPLE_PRODUCTION : executes
+  ORGANIZATION ||--o{ WITHDRAWAL_REQUEST : requests
+  CAMPAIGN ||--o{ WITHDRAWAL_REQUEST : withdraws_from
+  MANUFACTURER ||--o{ WITHDRAWAL_REQUEST : receives
+  ORDER ||--o{ WITHDRAWAL_REQUEST : settles
+  QUOTATION ||--o{ WITHDRAWAL_REQUEST : settles
+  USER ||--o{ WITHDRAWAL_REQUEST : reviewed_by
+
+  USER {
+    ObjectId _id PK
+    string email UK
+    string googleId UK
+    string role
+    string status
+    ObjectId organizationId FK
+    ObjectId manufacturerId FK
+    string referralCode UK
+  }
+  SAVED_ADDRESS {
+    ObjectId _id PK
+    string recipientName
+    string city
+    string country
+    boolean isDefault
+  }
+  ORGANIZATION {
+    ObjectId _id PK
+    string name
+    string slug UK
+    ObjectId leader FK
+    string status
+  }
+  CAMPAIGN {
+    ObjectId _id PK
+    string slug UK
+    string category
+    number fundingGoal
+    number amountRaised
+    ObjectId organizer FK
+    ObjectId organization FK
+    string verificationStatus
+    string lifecycleStatus
+    string status
+  }
+  DONATION {
+    ObjectId _id PK
+    ObjectId campaign FK
+    ObjectId donor FK
+    ObjectId referredBy FK
+    string receiptNumber UK
+    number amount
+  }
+  REFERRAL {
+    ObjectId _id PK
+    ObjectId user FK
+    ObjectId campaign FK
+    string referralCode
+    number amountRaised
+  }
+  REVIEW {
+    ObjectId _id PK
+    ObjectId author FK
+    ObjectId campaign FK
+    ObjectId product FK
+    number rating
+    boolean isPublished
+  }
+  UPLOAD {
+    ObjectId _id PK
+    ObjectId owner FK
+    string url
+    string category
+  }
+  STORE {
+    ObjectId _id PK
+    ObjectId owner FK,UK
+    string storeName
+    string merchType
+  }
+  PRODUCT {
+    ObjectId _id PK
+    string slug UK
+    string category
+    number price
+    ObjectId campaignId FK
+    ObjectId creator FK
+  }
+  DESIGN {
+    ObjectId _id PK
+    ObjectId campaignId FK
+    ObjectId requestedBy FK
+    string status
+    boolean approved
+  }
+  ORDER {
+    ObjectId _id PK
+    ObjectId customerId FK
+    ObjectId fundraiserId FK
+    ObjectId campaignId FK
+    ObjectId quotationId FK
+    ObjectId assignedManufacturer FK
+    number total
+    string orderStatus
+    string productionStatus
+  }
+  ORDER_ITEM {
+    ObjectId productId FK
+    string name
+    number quantity
+    number price
+  }
+  MANUFACTURER {
+    ObjectId _id PK
+    string name
+    string email
+    string status
+  }
+  QUOTATION {
+    ObjectId _id PK
+    ObjectId owner FK
+    ObjectId campaign FK
+    ObjectId assignedManufacturer FK
+    string status
+  }
+  QUOTATION_MESSAGE {
+    ObjectId _id PK
+    ObjectId quotation FK
+    ObjectId fundraiser FK
+    ObjectId manufacturer FK
+    ObjectId senderId FK
+  }
+  TECHPACK {
+    ObjectId _id PK
+    ObjectId campaign FK
+    ObjectId design FK
+    ObjectId product FK
+    ObjectId assignedManufacturer FK
+    string status
+  }
+  SAMPLE_PRODUCTION {
+    ObjectId _id PK
+    ObjectId techpack FK
+    ObjectId campaign FK
+    ObjectId product FK
+    ObjectId manufacturer FK
+    string status
+  }
+  WITHDRAWAL_REQUEST {
+    ObjectId _id PK
+    ObjectId organization FK
+    ObjectId campaign FK
+    ObjectId manufacturer FK
+    ObjectId order FK
+    ObjectId quotation FK
+    string status
+    number amount
+  }
+  ADMIN_NOTIFICATION {
+    ObjectId _id PK
+    string type
+    string severity
+    boolean isRead
+  }
+  PLATFORM_SETTINGS {
+    ObjectId _id PK
+    number organizationShare
+    number manufacturerShare
+    number platformCommission
+  }
+  PLATFORM_STATS {
+    ObjectId _id PK
+    number totalFundsRaised
+    number totalDonors
+  }

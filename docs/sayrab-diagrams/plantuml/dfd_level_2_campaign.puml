@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+title DFD Level 2 - Process 2.0 Campaign Management (AS-IS)
+
+rectangle "Fundraiser" as FR
+rectangle "Platform Admin" as AD
+rectangle "Donor / Public" as DN
+
+usecase "2.1\nEnter Campaign &\nMedia Upload" as P21
+usecase "2.2\nValidate &\nGenerate Slug" as P22
+usecase "2.3\nStore Campaign\n(Draft / Active)" as P23
+usecase "2.4\nVerification\nReview" as P24
+usecase "2.5\nLifecycle &\nPublic Filtering" as P25
+
+database "Uploads" as DS_UP
+database "Campaigns" as DS_C
+database "AdminNotifications" as DS_N
+
+FR --> P21 : Campaign Info & Media
+P21 <--> DS_UP
+P21 --> P22 : Form Data + URLs
+P22 --> P23 : Validated Payload
+P23 --> DS_C
+P23 --> DS_N : Pending Alert
+
+AD --> P24 : Inspect Queue & Decide
+DS_C <--> P24
+P24 --> DS_C : Update verificationStatus
+
+DS_C --> P25
+P25 --> DN : Public Campaigns (Excl. Draft/Rejected)
+P25 --> DS_C : Update goal_achieved / expired
+@enduml

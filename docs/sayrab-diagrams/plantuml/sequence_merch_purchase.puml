@@ -1,0 +1,26 @@
+@startuml
+title SSD 6 - Merchandise Shopping and Checkout (AS-IS)
+actor "Buyer / Donor" as B
+participant ":SAYRAB System" as SYS
+
+B -> SYS : browseStore(category, search)
+SYS --> B : returnActiveProducts()
+B -> SYS : viewProductDetails(productId)
+SYS --> B : returnProductSpecs()
+B -> B : addToLocalCart(product, size, color, qty)
+B -> SYS : openCheckout()
+
+alt User Not Authenticated
+  SYS --> B : redirectToLogin(/auth?redirect=/checkout)
+else User Is Fundraiser Account
+  SYS --> B : 403 Forbidden (Buyers & Donors Only)
+else Authenticated Buyer / Donor
+  SYS --> B : returnSavedAddresses()
+  B -> SYS : createOrder(campaignId, products, shippingAddress)
+  SYS -> SYS : computeRevenueSplit(50% Org, 45% Maker, 5% Sayrab)
+  SYS -> SYS : storeOrder() & credit 50% to Campaign
+  SYS --> B : 201 Order Created
+  B -> SYS : createPaymentSession(orderId, items)
+  SYS --> B : 201 Mock Checkout Session Confirmed
+end
+@enduml

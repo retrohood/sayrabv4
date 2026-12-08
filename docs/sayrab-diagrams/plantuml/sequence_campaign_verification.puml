@@ -1,0 +1,20 @@
+@startuml
+title SSD 4 - Admin Campaign Verification (AS-IS)
+actor "Platform Admin" as A
+participant ":SAYRAB System" as SYS
+
+A -> SYS : getAdminCampaigns(statusFilter)
+SYS --> A : returnCampaignQueue()
+A -> SYS : inspectCampaignAndDocuments(campaignId)
+SYS --> A : returnFullCampaignDetails()
+
+alt Admin Approves Campaign
+  A -> SYS : updateCampaignStatus(id, verificationStatus = verified)
+  SYS -> SYS : saveVerificationStatus()
+  SYS --> A : 200 Campaign Verified
+else Admin Rejects or Suspends Campaign
+  A -> SYS : updateCampaignStatus(id, verificationStatus = rejected, reason)
+  SYS -> SYS : excludeFromPublicAndBlockDonations()
+  SYS --> A : 200 Campaign Rejected / Suspended
+end
+@enduml

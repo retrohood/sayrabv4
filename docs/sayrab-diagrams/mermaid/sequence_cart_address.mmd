@@ -1,0 +1,23 @@
+---
+title: SSD 9 - Shopping Cart and Saved Delivery Address (AS-IS)
+---
+sequenceDiagram
+  actor B as Buyer / Donor
+  participant UI as Browser LocalStorage (Cart)
+  participant SYS as SAYRAB System
+
+  B->>UI: addCartItem(product, qty, size, color)
+  UI->>UI: persist to sayrab_cart_<userId> & emit sayrab:cart-updated
+  UI-->>B: update Navbar Cart Badge Count
+  B->>SYS: openCheckout()
+  SYS->>SYS: fetch User.savedAddresses (GET /users/addresses)
+  SYS-->>B: return Saved Addresses (pre-select isDefault = true)
+  alt Use Saved Address
+    B->>B: selectSavedAddress(addressId)
+  else Enter & Save New Address
+    B->>B: fillShippingForm(recipient, phone, street, city, state)
+    B->>SYS: submitOrder + saveForFuture = true
+    SYS->>SYS: POST /users/addresses (append to User.savedAddresses)
+  end
+  B->>SYS: POST /orders (with selected shippingAddress)
+  SYS-->>B: 201 Order Confirmed with Delivery Details

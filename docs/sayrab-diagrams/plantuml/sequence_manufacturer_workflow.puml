@@ -1,0 +1,31 @@
+@startuml
+title SSD 7 - Manufacturer Production and Shipping (AS-IS)
+actor "Platform Admin" as A
+participant ":SAYRAB System" as SYS
+actor "Manufacturer" as M
+actor "Fundraiser" as F
+
+A -> SYS : assignOrderOrTechpack(id, manufacturerId)
+SYS --> M : displayAssignedQueue()
+M -> SYS : viewTechpackOrQuotation(id)
+SYS --> M : returnSpecs & CostingBreakdown
+
+opt Quotation Proposal Flow
+  M -> SYS : submitProposal(quotationId, price, leadTime)
+  SYS --> F : displayProposal()
+  F -> SYS : acceptProposal(quotationId)
+end
+
+M -> SYS : acceptOrRejectOrder(orderId, action = accept)
+SYS --> M : 200 Order Accepted
+
+M -> SYS : updateProductionStatus(orderId, in_production -> quality_check, progress)
+SYS --> A : syncProductionProgress()
+
+M -> SYS : generateShipment(orderId, carrier, trackingNumber)
+SYS -> SYS : updateShippingStatus(shipped) & orderStatus(shipped)
+SYS --> M : 200 Shipment Dispatched
+
+M -> SYS : updateProductionStatus(orderId, delivered)
+SYS --> A : syncDeliveredStatus()
+@enduml

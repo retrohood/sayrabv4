@@ -1,0 +1,56 @@
+---
+title: SAYRAB 3-Tier System Architecture Diagram (AS-IS)
+---
+flowchart TB
+  subgraph CLIENT["Presentation Layer - React 19 SPA (Vite 8 + Tailwind CSS v4)"]
+    direction TB
+    PUB["Public Website\nHome, Campaigns, Store, Cart,\nCheckout, Reviews, About, InstantQuotation"]
+    PORTALS["Role-Based Portals\nFundraiser & Donor Dashboard (/dashboard)\nAdmin Portal (/admin)\nManufacturer Portal (/manufacturer)"]
+    CSTATE["Client State & API Client\nAuthContext (JWT), Axios (/api),\nLocalStorage Cart (sayrab:cart-updated)"]
+    PUB --> CSTATE
+    PORTALS --> CSTATE
+  end
+
+  subgraph SERVER["Application & API Layer - Node.js + Express 4.21 (REST API)"]
+    direction TB
+    MW["Middleware Pipeline\nCORS, JSON (10MB), JWT Auth (protect / optionalAuth),\nRBAC (requireFundraiser, requireAdmin, authorize)"]
+
+    subgraph ROUTES["21 REST Route Modules (/api/* & /webhook)"]
+      R_AUTH["/api/auth, /api/users"]
+      R_CAMP["/api/campaigns, /api/donations,\n/api/referrals, /api/reviews, /api/uploads"]
+      R_MERCH["/api/stores, /api/products,\n/api/designs, /api/orders, /api/payment"]
+      R_MFG["/api/quotations, /api/manufacturer,\n/api/manufacturing"]
+      R_ADM["/api/admin, /api/withdrawals,\n/api/payouts, /api/analytics, /api/platform"]
+    end
+
+    subgraph SERVICES["Domain Logic & Services"]
+      S_LIFE["campaignLifecycle.js\nVisibility & Auto-Expiry"]
+      S_SPLIT["revenueSplit.js\n50% Org / 45% Maker / 5% Sayrab"]
+      S_QUOTE["pricingEngine.js & rateEngine.js\nDeterministic Garment Costing"]
+      S_AI["geminiTechPackService.js\nGemini Vision + Built-in Fallback"]
+      S_PAY["paymentController.js\nSimulated Mock Checkout Sessions"]
+      S_DEMO["demoAuth.js & inMemoryDB.js\nDev-Mode Fallback"]
+    end
+
+    MW --> ROUTES
+    ROUTES --> SERVICES
+  end
+
+  subgraph DATA["Data & Persistence Layer - MongoDB + Mongoose 8.9"]
+    direction LR
+    DB_USER[("Users (embedded Addresses),\nOrganizations, Manufacturers")]
+    DB_CAMP[("Campaigns, Donations,\nReferrals, Reviews, Uploads")]
+    DB_MERCH[("Stores, Products,\nDesigns, Orders")]
+    DB_MFG[("Quotations, QuotationMessages,\nTechpacks, SampleProductions")]
+    DB_FIN[("WithdrawalRequests, PlatformSettings,\nPlatformStats, AdminNotifications")]
+  end
+
+  subgraph EXT["External Services"]
+    EXT_GEMINI(["Google Gemini REST API\ngenerativelanguage.googleapis.com"])
+    EXT_OAUTH(["Google OAuth 2.0\n/api/auth/google"])
+  end
+
+  CSTATE -->|"HTTPS / JSON + Bearer JWT"| MW
+  S_AI -->|"fetch + x-goog-api-key"| EXT_GEMINI
+  R_AUTH -.->|"OAuth Callback"| EXT_OAUTH
+  SERVICES -->|"Mongoose ODM"| DATA

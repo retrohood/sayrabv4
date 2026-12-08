@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+title DFD Level 2 - Process 4/5 Merchandise and Order Management (AS-IS)
+
+rectangle "Donor / Buyer" as DN
+rectangle "Platform Admin" as AD
+
+usecase "4.1\nProduct Catalog &\nVariant Selection" as P41
+usecase "4.2\nCart Storage\nManagement" as P42
+usecase "4.3\nSaved Address\nRetrieval" as P43
+usecase "4.4\nCheckout & Mock\nPayment Session" as P44
+usecase "4.5\nOrder Creation &\nMaker Assignment" as P45
+
+database "Products" as DS_P
+database "Client Cart Storage" as DS_CART
+database "Users & Addresses" as DS_U
+database "Orders" as DS_O
+database "Campaigns" as DS_C
+
+DN --> P41 : Browse / Filter
+DS_P --> P41
+P41 --> P42 : Selected Variant
+P42 <--> DS_CART
+DN --> P43 : Open Checkout
+DS_U --> P43
+P42 --> P44 : Cart Items
+P43 --> P44 : Shipping Address
+P44 --> P45 : Paid Order Payload
+P45 --> DS_O : Order + 50/45/5 Split
+P45 --> DS_C : Credit 50% Org Share
+AD --> P45 : Assign Manufacturer
+P45 --> DN : Order Confirmation
+@enduml

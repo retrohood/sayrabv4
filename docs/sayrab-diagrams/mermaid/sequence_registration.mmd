@@ -1,0 +1,27 @@
+---
+title: SSD 1 - User Registration and Login (AS-IS)
+---
+sequenceDiagram
+  actor U as User (Donor / Fundraiser / Manufacturer / Admin)
+  participant SYS as SAYRAB System
+
+  Note over U,SYS: Registration Flow
+  U->>SYS: submitRegistration(fullName, email, password, role, orgOrCompanyFields)
+  SYS->>SYS: validateFields & checkUniqueEmail
+  alt Email Already Exists or Invalid Input
+    SYS-->>U: 400 Error (Validation / Duplicate Email)
+  else Valid New Account
+    SYS->>SYS: hashPassword (bcrypt) & create User (plus Organization/Manufacturer if applicable)
+    SYS->>SYS: generateJWT(id, role)
+    SYS-->>U: 201 Account Created + JWT Token + User Profile
+  end
+
+  Note over U,SYS: Login Flow
+  U->>SYS: login(email, password)
+  SYS->>SYS: verifyCredentials & checkUserStatus
+  alt Invalid Credentials or Suspended
+    SYS-->>U: 401/403 Authentication Rejected
+  else Valid Credentials
+    SYS->>SYS: generateJWT(id, role)
+    SYS-->>U: 200 Authenticated + Role-Specific Dashboard Route
+  end

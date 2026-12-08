@@ -1,0 +1,69 @@
+@startuml
+title SAYRAB 3-Tier System Architecture Diagram (AS-IS)
+skinparam componentStyle rectangle
+skinparam linetype ortho
+
+package "Presentation Layer (React 19 + Vite 8 + Tailwind CSS v4)" {
+  [Public Website\n(Home, Campaigns, Store, Cart,\nCheckout, Reviews, About, InstantQuotation)] as PUB
+  [Role-Based Portals\n(Fundraiser & Donor Dashboard,\nAdmin Portal, Manufacturer Portal)] as PORTALS
+  [Client State & Axios Client\n(AuthContext JWT, LocalStorage Cart,\nsayrab:cart-updated Event Bus)] as CSTATE
+  PUB --> CSTATE
+  PORTALS --> CSTATE
+}
+
+package "Application & API Layer (Node.js + Express 4.21)" {
+  [Security & Middleware\n(CORS, JSON 10MB, JWT protect/optionalAuth,\nRBAC requireFundraiser/requireAdmin)] as MW
+
+  package "REST API Controllers & Routes (/api/*)" {
+    [Auth & User Routes\n(/auth, /users)] as R_AUTH
+    [Campaign & Donation Routes\n(/campaigns, /donations, /referrals, /reviews)] as R_CAMP
+    [Merchandise & Order Routes\n(/stores, /products, /designs, /orders, /payment)] as R_MERCH
+    [Manufacturing & Quotation Routes\n(/quotations, /manufacturer, /manufacturing)] as R_MFG
+    [Admin & Finance Routes\n(/admin, /withdrawals, /payouts, /analytics)] as R_ADM
+  }
+
+  package "Domain Logic & Engines" {
+    [campaignLifecycle.js\n(Visibility & Auto-Expiry)] as S_LIFE
+    [revenueSplit.js\n(50% Org / 45% Maker / 5% Sayrab)] as S_SPLIT
+    [pricingEngine.js & rateEngine.js\n(Sialkot Garment Costing)] as S_QUOTE
+    [geminiTechPackService.js\n(Gemini Vision + Built-in Fallback)] as S_AI
+    [paymentController.js\n(Mock Checkout Sessions)] as S_PAY
+    [inMemoryDB.js & demoAuth.js\n(Dev-Mode Fallback)] as S_DEMO
+  }
+
+  MW --> R_AUTH
+  MW --> R_CAMP
+  MW --> R_MERCH
+  MW --> R_MFG
+  MW --> R_ADM
+
+  R_CAMP --> S_LIFE
+  R_MERCH --> S_SPLIT
+  R_MERCH --> S_PAY
+  R_MFG --> S_QUOTE
+  R_MFG --> S_AI
+  R_ADM --> S_SPLIT
+}
+
+database "Data Layer (MongoDB + Mongoose 8.9 - 20 Collections)" {
+  [Users (savedAddresses),\nOrganizations, Manufacturers] as DB_USER
+  [Campaigns, Donations,\nReferrals, Reviews, Uploads] as DB_CAMP
+  [Stores, Products,\nDesigns, Orders] as DB_MERCH
+  [Quotations, QuotationMessages,\nTechpacks, SampleProductions] as DB_MFG
+  [WithdrawalRequests, PlatformSettings,\nPlatformStats, AdminNotifications] as DB_FIN
+}
+
+cloud "External Services" {
+  [Google Gemini REST API] as EXT_GEMINI
+  [Google OAuth 2.0] as EXT_OAUTH
+}
+
+CSTATE --> MW : HTTPS / JSON + Bearer JWT
+S_AI --> EXT_GEMINI : REST fetch (x-goog-api-key)
+R_AUTH ..> EXT_OAUTH : OAuth Callback
+S_LIFE --> DB_CAMP
+S_SPLIT --> DB_MERCH
+S_QUOTE --> DB_MFG
+R_AUTH --> DB_USER
+R_ADM --> DB_FIN
+@enduml

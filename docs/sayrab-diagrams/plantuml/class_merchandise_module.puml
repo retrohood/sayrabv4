@@ -1,0 +1,81 @@
+@startuml
+title Class Diagram - Merchandise and Orders Module (AS-IS)
+
+class Store {
+  +ObjectId _id
+  +ObjectId owner
+  +String storeName
+  +String merchType
+  +String organization
+  +Boolean isActive
+}
+
+class Product {
+  +ObjectId _id
+  +String name
+  +String slug
+  +String category
+  +Number price
+  +String[] sizes
+  +String[] colors
+  +Number stock
+  +String branding
+  +ObjectId campaignId
+  +ObjectId creator
+}
+
+class Design {
+  +ObjectId _id
+  +ObjectId campaignId
+  +String prompt
+  +String[] generatedImages
+  +Boolean approved
+  +String status
+  +String approvedImage
+}
+
+class Order {
+  +ObjectId _id
+  +ObjectId customerId
+  +ObjectId fundraiserId
+  +ObjectId campaignId
+  +ObjectId quotationId
+  +String orderType
+  +OrderItem[] products
+  +Number total
+  +String paymentStatus
+  +String orderStatus
+  +String productionStatus
+  +String shippingStatus
+  +Object revenueSplit
+  +ObjectId assignedManufacturer
+}
+
+class OrderItem {
+  +ObjectId productId
+  +String name
+  +Number quantity
+  +Number price
+  +String size
+  +String color
+}
+
+class OrderController {
+  +createOrder(req, res)
+  +getOrderById(req, res)
+  +getMyOrders(req, res)
+  +getFundraiserOrders(req, res)
+  +updateOrderPayment(req, res)
+}
+
+class PaymentController {
+  +createPaymentSession(req, res)
+  +handleStripeWebhook(req, res)
+}
+
+Order "1" *-- "1..*" OrderItem : embeds
+OrderItem "0..*" --> "0..1" Product : references
+OrderController ..> Order
+OrderController ..> Product
+PaymentController ..> Order
+@enduml

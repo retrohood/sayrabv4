@@ -1,0 +1,153 @@
+---
+title: SAYRAB System Use Case Diagram (AS-IS)
+---
+flowchart LR
+  %% Actors
+  GV([Guest Visitor])
+  FR([Fundraiser / Org Leader])
+  DN([Donor / Buyer])
+  AD([Platform Admin])
+  MF([Manufacturer])
+  AI([Google Gemini AI Service])
+
+  subgraph SAYRAB["SAYRAB Fundraising & Merchandise Platform"]
+    subgraph PUB["Public Website"]
+      UC_BROWSE[Browse & Search Campaigns]
+      UC_FILTER[Filter & Sort Campaigns]
+      UC_CDETAIL[View Campaign Details]
+      UC_STORE[Browse Merchandise Store]
+      UC_PDETAIL[View Product Details]
+      UC_REG[Register Account]
+      UC_LOGIN[Login / Google OAuth]
+    end
+
+    subgraph FUND["User Module - Fundraiser"]
+      UC_FPROF[Manage Account & Profile]
+      UC_CCREATE[Create & Save Draft Campaign]
+      UC_CSUBMIT[Submit Campaign for Verification]
+      UC_CMANAGE[Manage Campaigns & Updates]
+      UC_UPLOAD[Upload Campaign & Merch Media]
+      UC_DESIGN[Generate & Approve Mockup Designs]
+      UC_OSTORE[Open & Manage Online Store / Products]
+      UC_CPROG[View Campaign Progress & Analytics]
+      UC_BULK[Manage Bulk & Sample Orders]
+      UC_IQUOTE[Submit Instant Quotation & Techpack]
+      UC_VQUOTE[Review Manufacturer Proposals & Chat]
+      UC_WITHDRAW[Request Campaign Withdrawal]
+      UC_REVIEWSUB[Submit Post-Campaign Review]
+    end
+
+    subgraph DONOR["User Module - Donor / Buyer"]
+      UC_DONATE[Donate to Active/Pending Campaign]
+      UC_SHARE[Share Campaign & Generate Referral Link]
+      UC_LEADER[View Referral Leaderboard]
+      UC_CART[Manage Shopping Cart]
+      UC_ADDR[Manage Saved Delivery Addresses]
+      UC_CHECKOUT[Complete Merchandise Checkout]
+      UC_DHIST[View Donation History & Receipts]
+      UC_SUPP[View Supported Campaigns]
+      UC_TRACK[Track Merchandise Orders]
+      UC_DNOTIF[Manage Notification Preferences]
+    end
+
+    subgraph ADMIN["Admin Module"]
+      UC_AORG[Manage & Verify Organizations]
+      UC_AUSER[Manage Users & Status]
+      UC_AREV[Review, Approve & Reject Campaigns]
+      UC_AEMERG[Manage Emergency & Featured Flags]
+      UC_AORD[Monitor & Update Orders / Refunds]
+      UC_ATXN[Monitor & Flag Transactions]
+      UC_APAY[Review & Process 50/45/5 Payouts]
+      UC_AMAN[Manage Manufacturers]
+      UC_ATECH[Review Techpacks & Assign Makers]
+      UC_APROD[Monitor Production & Shipping]
+      UC_AREP[View Platform Reports & Analytics]
+      UC_ANOTIF[View Admin Notifications]
+      UC_ASET[Manage Platform Settings]
+    end
+
+    subgraph MFG["Manufacturer Module"]
+      UC_MPROF[Manage Manufacturer Profile]
+      UC_MQUOTE[View & Submit Quotation Proposals]
+      UC_MORD[Accept/Reject Assigned Orders]
+      UC_MTECH[Access & Action Techpacks]
+      UC_MPROD[Manage Sample & Bulk Production]
+      UC_MSHIP[Update Shipping & Tracking]
+      UC_MPAY[View Payments & 45% Revenue Share]
+      UC_MREP[View Production Reports & Analytics]
+      UC_MNOTIF[View Notifications]
+    end
+  end
+
+  %% Guest Visitor Associations
+  GV --> UC_BROWSE
+  GV --> UC_FILTER
+  GV --> UC_CDETAIL
+  GV --> UC_STORE
+  GV --> UC_PDETAIL
+  GV --> UC_REG
+  GV --> UC_LOGIN
+
+  %% Fundraiser Associations
+  FR --> UC_LOGIN
+  FR --> UC_FPROF
+  FR --> UC_CCREATE
+  FR --> UC_CSUBMIT
+  FR --> UC_CMANAGE
+  FR --> UC_UPLOAD
+  FR --> UC_DESIGN
+  FR --> UC_OSTORE
+  FR --> UC_CPROG
+  FR --> UC_BULK
+  FR --> UC_IQUOTE
+  FR --> UC_VQUOTE
+  FR --> UC_WITHDRAW
+  FR --> UC_REVIEWSUB
+
+  %% Donor / Buyer Associations
+  DN --> UC_LOGIN
+  DN --> UC_BROWSE
+  DN --> UC_CDETAIL
+  DN --> UC_DONATE
+  DN --> UC_SHARE
+  DN --> UC_LEADER
+  DN --> UC_STORE
+  DN --> UC_PDETAIL
+  DN --> UC_CART
+  DN --> UC_ADDR
+  DN --> UC_CHECKOUT
+  DN --> UC_DHIST
+  DN --> UC_SUPP
+  DN --> UC_TRACK
+  DN --> UC_DNOTIF
+
+  %% Admin Associations
+  AD --> UC_LOGIN
+  AD --> UC_AORG
+  AD --> UC_AUSER
+  AD --> UC_AREV
+  AD --> UC_AEMERG
+  AD --> UC_AORD
+  AD --> UC_ATXN
+  AD --> UC_APAY
+  AD --> UC_AMAN
+  AD --> UC_ATECH
+  AD --> UC_APROD
+  AD --> UC_AREP
+  AD --> UC_ANOTIF
+  AD --> UC_ASET
+
+  %% Manufacturer Associations
+  MF --> UC_LOGIN
+  MF --> UC_MPROF
+  MF --> UC_MQUOTE
+  MF --> UC_MORD
+  MF --> UC_MTECH
+  MF --> UC_MPROD
+  MF --> UC_MSHIP
+  MF --> UC_MPAY
+  MF --> UC_MREP
+  MF --> UC_MNOTIF
+
+  %% External AI Integration
+  UC_IQUOTE -.->|Techpack Extraction & Market Quote| AI

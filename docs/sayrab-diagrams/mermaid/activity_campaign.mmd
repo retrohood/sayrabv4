@@ -1,0 +1,26 @@
+---
+title: Activity Diagram A - Campaign Creation and Verification (AS-IS)
+---
+flowchart TD
+  S([Start]) --> F1[Fundraiser Logs In]
+  F1 --> F2[Opens Fundraising Tab or /create-campaign]
+  F2 --> F3[Enters Title, Category, Location, Goal, Deadline, Purpose]
+  F3 --> F4[Uploads Supporting Docs & Media]
+  F4 --> D1{Save as Draft or Submit?}
+  D1 -->|Draft| S1[System Sets status = draft]
+  S1 --> S2[Private to Owner & Admin Only]
+  S2 --> E([End])
+
+  D1 -->|Submit| V1{Backend Validation Passed?}
+  V1 -->|No - Missing Fields| Err1[Return 400 Validation Error]
+  Err1 --> F3
+  V1 -->|Yes| S3[Store Campaign: status = active, verificationStatus = pending_verification]
+  S3 --> S4[Publicly Visible with Pending Verification Status]
+  S4 --> A1[Admin Views Campaign in Pending Queue]
+  A1 --> D2{Admin Decision?}
+  D2 -->|Approve / Emergency Verify| A2[Update verificationStatus = verified / emergency_verified]
+  D2 -->|Reject / Suspend| A3[Update verificationStatus = rejected / status = suspended]
+  A2 --> S5[Eligible for Withdrawal Upon Completion]
+  A3 --> S6[Hidden from Public & Donations Blocked]
+  S5 --> E
+  S6 --> E

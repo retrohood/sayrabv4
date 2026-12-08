@@ -1,0 +1,22 @@
+@startuml
+title SSD 3 - Browse Campaigns and Donate (AS-IS)
+actor "Donor / Guest Visitor" as D
+participant ":SAYRAB System" as SYS
+
+D -> SYS : requestCampaigns(search, category, sort, page)
+SYS --> D : returnPublicCampaignList()
+D -> SYS : selectCampaign(slug)
+SYS -> SYS : updateCampaignLifecycle() & incrementViewCount()
+SYS --> D : returnCampaignDetails & VerificationBadge
+D -> SYS : submitDonation(campaignId, amount, paymentMethod, isAnonymous, ref)
+
+alt User is Fundraiser Account
+  SYS --> D : 403 Forbidden (Fundraisers Cannot Donate)
+else Campaign Inactive, Rejected, or Concluded
+  SYS --> D : 400 Error (Campaign Ineligible)
+else Valid Donation
+  SYS -> SYS : recordDonation(100% amount, receiptNumber)
+  SYS -> SYS : incrementAmountRaised() & updateReferralStats()
+  SYS --> D : 201 Donation Receipt & Updated Progress
+end
+@enduml

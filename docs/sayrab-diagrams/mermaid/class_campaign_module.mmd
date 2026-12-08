@@ -1,0 +1,91 @@
+---
+title: Class Diagram - Campaign and Donation Module (AS-IS)
+---
+classDiagram
+  class Campaign {
+    +ObjectId _id
+    +String title
+    +String slug
+    +String category
+    +Number fundingGoal
+    +Number amountRaised
+    +Date startDate
+    +Date endDate
+    +ObjectId organizer
+    +ObjectId organization
+    +String verificationStatus
+    +String lifecycleStatus
+    +String status
+    +Boolean isEmergency
+    +Boolean isFeatured
+    +daysRemaining() Number
+    +percentFunded() Number
+  }
+  class Donation {
+    +ObjectId _id
+    +ObjectId campaign
+    +ObjectId donor
+    +Number amount
+    +String paymentMethod
+    +Boolean isAnonymous
+    +String referralCode
+    +ObjectId referredBy
+    +String receiptNumber
+    +String status
+  }
+  class Referral {
+    +ObjectId _id
+    +ObjectId user
+    +ObjectId campaign
+    +String referralCode
+    +Number clickCount
+    +Number donationCount
+    +Number amountRaised
+  }
+  class Review {
+    +ObjectId _id
+    +ObjectId author
+    +ObjectId campaign
+    +String campaignName
+    +Number rating
+    +String feedback
+    +Boolean isModerated
+    +Boolean isPublished
+    +String type
+  }
+  class Upload {
+    +ObjectId _id
+    +ObjectId owner
+    +String name
+    +String url
+    +String type
+    +String category
+  }
+  class CampaignController {
+    +getFeaturedCampaigns(req, res)
+    +getCampaigns(req, res)
+    +getEmergencyCampaigns(req, res)
+    +getCampaignBySlug(req, res)
+    +createCampaign(req, res)
+    +updateCampaign(req, res)
+    +deleteCampaign(req, res)
+  }
+  class DonationController {
+    +createDonation(req, res)
+    +getMyDonations(req, res)
+    +getDonationReceipt(req, res)
+  }
+  class CampaignLifecycleUtil {
+    +updateCampaignLifecycle(campaign)
+    +isPubliclyVisible(campaign)
+    +buildSortQuery(sort)
+  }
+
+  Campaign "1" --> "0..*" Donation : receives
+  Campaign "1" --> "0..*" Referral : trackedBy
+  Campaign "1" --> "0..*" Review : has
+  CampaignController ..> Campaign : manages
+  CampaignController ..> CampaignLifecycleUtil : uses
+  DonationController ..> Donation : creates
+  DonationController ..> Campaign : increments
+  DonationController ..> Referral : updates

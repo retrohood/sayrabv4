@@ -1,0 +1,63 @@
+@startuml
+title ERD - Financial Management, Payouts and Platform Config (AS-IS)
+hide circle
+skinparam linetype ortho
+
+entity "WITHDRAWAL_REQUEST" as WITHDRAWAL_REQUEST {
+  * _id : ObjectId <<PK>>
+  --
+  organization : ObjectId <<FK>>
+  campaign : ObjectId <<FK>>
+  manufacturer : ObjectId <<FK>>
+  order : ObjectId <<FK>>
+  quotation : ObjectId <<FK>>
+  recipientType : String
+  * accountHolderName : String
+  * bankName : String
+  * accountNumber : String
+  status : String
+  * amount : Number
+  totalRevenue : Number
+  platformFee : Number
+  manufacturerShare : Number
+  organizationShare : Number
+  eligiblePayoutDate : Date
+  transactionId : String
+  reviewedBy : ObjectId <<FK>>
+}
+
+entity "PLATFORM_SETTINGS" as PLATFORM_SETTINGS {
+  * _id : ObjectId <<PK>>
+  --
+  platformCommission : Number
+  manufacturerShare : Number
+  organizationShare : Number
+  payoutDelayDays : Number
+  taxRate : Number
+}
+
+entity "PLATFORM_STATS" as PLATFORM_STATS {
+  * _id : ObjectId <<PK>>
+  --
+  totalFundsRaised : Number
+  totalCampaignsSupported : Number
+  totalDonors : Number
+  emergencyCampaignsFunded : Number
+}
+
+entity "ADMIN_NOTIFICATION" as ADMIN_NOTIFICATION {
+  * _id : ObjectId <<PK>>
+  --
+  * type : String
+  * title : String
+  * severity : String
+  isRead : Boolean
+}
+
+ORGANIZATION ||--o{ WITHDRAWAL_REQUEST : requests
+CAMPAIGN ||--o{ WITHDRAWAL_REQUEST : withdraws from
+MANUFACTURER ||--o{ WITHDRAWAL_REQUEST : receives
+ORDER ||--o{ WITHDRAWAL_REQUEST : settles
+QUOTATION ||--o{ WITHDRAWAL_REQUEST : settles
+USER ||--o{ WITHDRAWAL_REQUEST : reviewed by
+@enduml

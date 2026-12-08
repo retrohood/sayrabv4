@@ -1,0 +1,81 @@
+@startuml
+title ERD - Manufacturer, Quotation, Techpack and Sample Production (AS-IS)
+hide circle
+skinparam linetype ortho
+
+entity "MANUFACTURER" as MANUFACTURER {
+  * _id : ObjectId <<PK>>
+  --
+  * name : String
+  companyName : String
+  * email : String
+  capacityPerMonth : Number
+  activeOrdersCount : Number
+  status : String
+}
+
+entity "QUOTATION" as QUOTATION {
+  * _id : ObjectId <<PK>>
+  --
+  * owner : ObjectId <<FK>>
+  campaign : ObjectId <<FK>>
+  orderType : String
+  quantity : Number
+  * designSpec : Mixed
+  * calculation : Mixed
+  assignedManufacturer : ObjectId <<FK>>
+  status : String
+  payoutStatus : String
+}
+
+entity "QUOTATION_MESSAGE" as QUOTATION_MESSAGE {
+  * _id : ObjectId <<PK>>
+  --
+  * quotation : ObjectId <<FK>>
+  * fundraiser : ObjectId <<FK>>
+  * manufacturer : ObjectId <<FK>>
+  * senderId : ObjectId <<FK>>
+  * senderRole : String
+  * message : String
+  isRead : Boolean
+}
+
+entity "TECHPACK" as TECHPACK {
+  * _id : ObjectId <<PK>>
+  --
+  * title : String
+  campaign : ObjectId <<FK>>
+  design : ObjectId <<FK>>
+  product : ObjectId <<FK>>
+  designer : ObjectId <<FK>>
+  status : String
+  assignedManufacturer : ObjectId <<FK>>
+  reviewedBy : ObjectId <<FK>>
+}
+
+entity "SAMPLE_PRODUCTION" as SAMPLE_PRODUCTION {
+  * _id : ObjectId <<PK>>
+  --
+  * techpack : ObjectId <<FK>>
+  campaign : ObjectId <<FK>>
+  product : ObjectId <<FK>>
+  manufacturer : ObjectId <<FK>>
+  status : String
+  courier : String
+  trackingNumber : String
+}
+
+USER ||--o| MANUFACTURER : linked profile
+USER ||--o{ QUOTATION : owns
+CAMPAIGN ||--o{ QUOTATION : for
+MANUFACTURER ||--o{ QUOTATION : assigned to
+QUOTATION ||--o{ QUOTATION_MESSAGE : threads
+USER ||--o{ QUOTATION_MESSAGE : sends
+MANUFACTURER ||--o{ QUOTATION_MESSAGE : participates
+CAMPAIGN ||--o{ TECHPACK : specifies
+DESIGN ||--o{ TECHPACK : sourced from
+PRODUCT ||--o{ TECHPACK : for product
+MANUFACTURER ||--o{ TECHPACK : assigned to
+TECHPACK ||--o{ SAMPLE_PRODUCTION : produces
+MANUFACTURER ||--o{ SAMPLE_PRODUCTION : executes
+@enduml

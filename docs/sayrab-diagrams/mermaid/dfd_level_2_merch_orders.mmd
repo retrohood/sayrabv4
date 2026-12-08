@@ -1,0 +1,32 @@
+---
+title: DFD Level 2 - Process 4/5 Merchandise and Order Management (AS-IS)
+---
+flowchart LR
+  DN[Donor / Buyer]
+  AD[Platform Admin]
+
+  P41((4.1 Product Catalog\n& Variant Selection))
+  P42((4.2 Cart Storage\nManagement))
+  P43((4.3 Saved Address\nRetrieval))
+  P44((4.4 Checkout & Mock\nPayment Session))
+  P45((4.5 Order Creation &\nMaker Assignment))
+
+  DS_P[(Products)]
+  DS_CART[(Client Cart Storage)]
+  DS_U[(Users & Addresses)]
+  DS_O[(Orders)]
+  DS_C[(Campaigns)]
+
+  DN -->|Browse / Filter| P41
+  DS_P --> P41
+  P41 -->|Selected Variant| P42
+  P42 <--> DS_CART
+  DN -->|Open Checkout| P43
+  DS_U --> P43
+  P42 -->|Cart Items| P44
+  P43 -->|Shipping Address| P44
+  P44 -->|Paid Order Payload| P45
+  P45 -->|Store Order + 50/45/5 Split| DS_O
+  P45 -->|Credit 50% Org Share| DS_C
+  AD -->|Assign Manufacturer| P45
+  P45 -->|Order Confirmation| DN

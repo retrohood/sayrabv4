@@ -1,0 +1,119 @@
+---
+title: SAYRAB Unified DFD Level 2 - Complete Connected System (AS-IS)
+---
+flowchart LR
+  %% External Entities
+  FR[Fundraiser]
+  DN[Donor / Buyer]
+  AD[Platform Admin]
+  MF[Manufacturer]
+  AI[Google Gemini AI]
+
+  %% Data Stores
+  DS_U[(D1: Users & Addresses)]
+  DS_ORG[(D2: Organizations)]
+  DS_C[(D3: Campaigns)]
+  DS_D[(D4: Donations & Referrals)]
+  DS_P[(D5: Products, Stores, Designs)]
+  DS_CART[(D6: Client Cart)]
+  DS_O[(D7: Orders)]
+  DS_M[(D8: Techpacks, Quotations, Samples)]
+  DS_W[(D9: WithdrawalRequests)]
+  DS_N[(D10: AdminNotifications)]
+
+  %% Sub-Process 2: Campaign Management
+  subgraph P2["2.0 Campaign Management"]
+    P21((2.1 Create & Upload Media))
+    P22((2.2 Validate & Store Draft/Active))
+    P23((2.3 Admin Verification Review))
+    P24((2.4 Lifecycle & Public Filter))
+  end
+
+  %% Sub-Process 3: Donation & Referral Management
+  subgraph P3["3.0 Donation & Referral Management"]
+    P31((3.1 Validate Donor & Eligibility))
+    P32((3.2 Record 100% Direct Donation))
+    P33((3.3 Update Progress & Referrals))
+  end
+
+  %% Sub-Process 4/5: Merchandise & Order Management
+  subgraph P4["4.0 / 5.0 Merchandise & Order Processing"]
+    P41((4.1 Browse Store & Select Variant))
+    P42((4.2 Manage Cart & Saved Address))
+    P43((4.3 Mock Checkout & Create Order))
+  end
+
+  %% Sub-Process 6/7: Quotation, Manufacturing & Shipping
+  subgraph P6["6.0 / 7.0 Manufacturing & Logistics"]
+    P61((6.1 Techpack & AI Dual Costing))
+    P62((6.2 Assign Maker & Proposal))
+    P63((6.3 Sample & Bulk Production))
+    P64((6.4 Shipping & Tracking))
+  end
+
+  %% Sub-Process 8: Financial Management & Payouts
+  subgraph P8["8.0 Financial Management & Payouts"]
+    P81((8.1 Compute 50/45/5 Merch Split))
+    P82((8.2 Check Verified & Completed Gate))
+    P83((8.3 Admin Payout Disbursement))
+  end
+
+  %% Campaign Flows
+  FR -->|Auth & Org Docs| DS_ORG
+  FR -->|Campaign Info & Media| P21
+  P21 --> P22
+  P22 --> DS_C
+  P22 -->|Pending Alert| DS_N
+  AD -->|Approve / Reject| P23
+  DS_C <--> P23
+  DS_C --> P24
+  P24 -->|Exclude Draft & Rejected| DN
+
+  %% Donation Flows
+  DN -->|Select Campaign & Amount| P31
+  DS_C --> P31
+  P31 -->|Eligible| P32
+  P32 --> DS_D
+  P32 -->|Receipt| DN
+  P32 --> P33
+  P33 -->|Increment amountRaised| DS_C
+  P33 -->|Update Clicks/Amount| DS_D
+
+  %% Merchandise & Order Flows
+  FR -->|Store, Designs, Products| DS_P
+  DN -->|Search & Filter| P41
+  DS_P --> P41
+  P41 --> P42
+  P42 <--> DS_CART
+  DS_U <--> P42
+  P42 --> P43
+  P43 --> DS_O
+  P43 -->|Order Confirmation| DN
+  P43 -->|Paid Merch Order| P81
+
+  %% Manufacturing & Logistics Flows
+  FR -->|Techpack Image & Specs| P61
+  P61 <--> AI
+  P61 --> DS_M
+  AD -->|Assign Manufacturer| P62
+  DS_M <--> P62
+  MF -->|Proposal & Specs| P62
+  P62 --> DS_O
+  MF -->|Sample & Bulk Progress| P63
+  DS_M <--> P63
+  DS_O <--> P63
+  P63 --> P64
+  MF -->|Carrier & Tracking| P64
+  P64 --> DS_O
+  P64 -->|Delivery Tracking| DN
+
+  %% Financial & Payout Flows
+  P81 -->|50% Org Share| DS_C
+  P81 -->|45% Maker Share| MF
+  P81 -->|5% Platform Share| AD
+  FR -->|Withdrawal Request| P82
+  DS_C -->|Verified AND Completed| P82
+  P82 --> DS_W
+  AD -->|Review & Transfer Proof| P83
+  DS_W <--> P83
+  P83 -->|Payout Status| FR

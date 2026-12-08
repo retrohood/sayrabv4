@@ -1,0 +1,70 @@
+---
+title: ERD - Manufacturer, Quotation, Techpack and Sample Production (AS-IS)
+---
+erDiagram
+  USER ||--o| MANUFACTURER : linked_profile
+  USER ||--o{ QUOTATION : owns
+  CAMPAIGN ||--o{ QUOTATION : for
+  MANUFACTURER ||--o{ QUOTATION : assigned_to
+  QUOTATION ||--o{ QUOTATION_MESSAGE : threads
+  USER ||--o{ QUOTATION_MESSAGE : sends
+  MANUFACTURER ||--o{ QUOTATION_MESSAGE : participates
+  CAMPAIGN ||--o{ TECHPACK : specifies
+  DESIGN ||--o{ TECHPACK : sourced_from
+  PRODUCT ||--o{ TECHPACK : for_product
+  MANUFACTURER ||--o{ TECHPACK : assigned_to
+  TECHPACK ||--o{ SAMPLE_PRODUCTION : produces
+  MANUFACTURER ||--o{ SAMPLE_PRODUCTION : executes
+
+  MANUFACTURER {
+    ObjectId _id PK
+    string name
+    string companyName
+    string email
+    number capacityPerMonth
+    number activeOrdersCount
+    string status
+  }
+  QUOTATION {
+    ObjectId _id PK
+    ObjectId owner FK
+    ObjectId campaign FK
+    string orderType
+    number quantity
+    mixed designSpec
+    mixed calculation
+    ObjectId assignedManufacturer FK
+    string status
+    string payoutStatus
+  }
+  QUOTATION_MESSAGE {
+    ObjectId _id PK
+    ObjectId quotation FK
+    ObjectId fundraiser FK
+    ObjectId manufacturer FK
+    ObjectId senderId FK
+    string senderRole
+    string message
+    boolean isRead
+  }
+  TECHPACK {
+    ObjectId _id PK
+    string title
+    ObjectId campaign FK
+    ObjectId design FK
+    ObjectId product FK
+    ObjectId designer FK
+    string status
+    ObjectId assignedManufacturer FK
+    ObjectId reviewedBy FK
+  }
+  SAMPLE_PRODUCTION {
+    ObjectId _id PK
+    ObjectId techpack FK
+    ObjectId campaign FK
+    ObjectId product FK
+    ObjectId manufacturer FK
+    string status
+    string courier
+    string trackingNumber
+  }

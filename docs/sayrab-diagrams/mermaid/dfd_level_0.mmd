@@ -1,0 +1,26 @@
+---
+title: DFD Level 0 - SAYRAB Context Diagram (AS-IS)
+---
+flowchart LR
+  FR[Fundraiser]
+  DN[Donor / Buyer]
+  AD[Platform Admin]
+  MF[Manufacturer]
+  AI[Google Gemini AI Service]
+
+  P0((0. SAYRAB Platform\nFundraising & Merchandise System))
+
+  FR -->|Campaign Info, Supporting Docs, Media,\nDesigns, Quotation Specs, Withdrawal Requests| P0
+  P0 -->|Campaign Status, Donation Metrics,\nOrders Received, Analytics, Payout Status| FR
+
+  DN -->|Registration, Donation Requests, Product Selections,\nShipping Addresses, Order Checkout| P0
+  P0 -->|Campaign Details, Donation Receipts,\nOrder Status, Shipment Tracking, Referral Stats| DN
+
+  AD -->|Org/Campaign Approvals, Order & Maker Assignments,\nPayout Decisions, Platform Settings| P0
+  P0 -->|Pending Queues, Transactions, Audit Reports,\nAdmin Notifications| AD
+
+  MF -->|Quotation Proposals, Production Progress,\nSample Photos, Tracking Numbers, Profile| P0
+  P0 -->|Assigned Orders, Techpacks, Production Queue,\n45% Payment & Analytics| MF
+
+  P0 -->|Techpack Image & Garment Context| AI
+  AI -->|Extracted Specs, Embellishments & Market Quote| P0

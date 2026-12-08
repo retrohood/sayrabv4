@@ -1,0 +1,83 @@
+@startuml
+left to right direction
+title DFD Level 1 - SAYRAB System Decomposition (AS-IS)
+
+rectangle "Fundraiser" as FR
+rectangle "Donor / Buyer" as DN
+rectangle "Platform Admin" as AD
+rectangle "Manufacturer" as MF
+rectangle "Google Gemini AI" as AI
+
+usecase "1.0\nUser & Auth\nManagement" as P1
+usecase "2.0\nCampaign\nManagement" as P2
+usecase "3.0\nDonation &\nReferral Mgmt" as P3
+usecase "4.0\nMerchandise &\nStore Mgmt" as P4
+usecase "5.0\nCart & Order\nProcessing" as P5
+usecase "6.0\nQuotation &\nManufacturing" as P6
+usecase "7.0\nShipping &\nLogistics" as P7
+usecase "8.0\nFinancial Mgmt\n& Payouts" as P8
+usecase "9.0\nReporting &\nNotifications" as P9
+
+database "D1: Users & Addresses" as DS_U
+database "D2: Organizations" as DS_ORG
+database "D3: Campaigns" as DS_C
+database "D4: Donations & Referrals" as DS_D
+database "D5: Products, Stores, Designs" as DS_P
+database "D6: Client Cart Storage" as DS_CART
+database "D7: Orders" as DS_O
+database "D8: Manufacturers, Techpacks,\nQuotations, Samples" as DS_M
+database "D9: WithdrawalRequests" as DS_W
+database "D10: AdminNotifications" as DS_N
+
+FR --> P1 : Credentials, Profile
+DN --> P1 : Credentials, Addresses
+P1 <--> DS_U
+P1 <--> DS_ORG
+
+FR --> P2 : Campaign Data & Docs
+AD --> P2 : Approve / Reject
+P2 <--> DS_C
+P2 --> DN : Public Campaigns
+
+DN --> P3 : Donation & Referral
+P3 <--> DS_D
+P3 --> DS_C : Increment amountRaised
+P3 --> DN : Receipt
+
+FR --> P4 : Store, Designs, Products
+P4 <--> DS_P
+P4 --> DN : Catalog
+
+DN --> P5 : Cart & Checkout
+P5 <--> DS_CART
+P5 <--> DS_U
+P5 --> DS_O : Order + 50/45/5 Split
+P5 --> DS_C : Credit 50% Org Share
+
+FR --> P6 : Techpack & Specs
+P6 <--> AI : Vision Extraction
+AD --> P6 : Assign Maker
+MF --> P6 : Proposal & Production
+P6 <--> DS_M
+P6 <--> DS_O
+
+MF --> P7 : Courier & Tracking
+P7 <--> DS_O
+P7 --> DN : Shipment Updates
+P7 --> AD : Logistics Status
+
+FR --> P8 : Withdrawal Request
+DS_C --> P8 : Verified & Completed Check
+DS_O --> P8 : 50/45/5 Paid Orders
+P8 <--> DS_W
+AD --> P8 : Approve / Mark Paid
+P8 --> MF : 45% Earnings
+
+DS_C --> P9
+DS_O --> P9
+DS_W --> P9
+P9 <--> DS_N
+P9 --> AD : Reports & Alerts
+P9 --> FR : Campaign Analytics
+P9 --> MF : Production Reports
+@enduml

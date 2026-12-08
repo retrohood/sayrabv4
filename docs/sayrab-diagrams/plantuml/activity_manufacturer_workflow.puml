@@ -1,0 +1,47 @@
+@startuml
+title Activity Diagram D - Manufacturer Workflow (AS-IS)
+
+|Admin|
+start
+:Assign Order / Techpack / Quotation to Manufacturer;
+
+|Manufacturer|
+:View Assigned Orders & Techpacks;
+if (Quotation Proposal Needed?) then (Yes)
+  :Review DesignSpec & Sialkot Costing Calculation;
+  :Submit Manufacturer Proposal;
+  |Fundraiser|
+  if (Accept Proposal?) then (No / Revision)
+    :Request Revision via Quotation Chat;
+    detach
+  else (Accept)
+    :Approve Proposal & Start Production;
+  endif
+endif
+
+|Manufacturer|
+if (Accept Production Order?) then (Reject)
+  :Set productionStatus = rejected with Reason;
+  stop
+else (Accept)
+  :Set productionStatus = accepted;
+endif
+
+if (Sample Production Stage?) then (Yes)
+  :Update Sample: in_production -> completed -> shipped;
+  :Upload Sample Photos & Courier Tracking;
+  |Fundraiser|
+  if (Approve Sample?) then (Rejected)
+    :Provide Leader Feedback;
+    detach
+  endif
+endif
+
+|Manufacturer|
+:Execute Bulk Production (in_production -> quality_check);
+:Update bulkProgress (0-100%);
+:Generate Shipment (ready_to_ship -> shipped, carrier, trackingNumber);
+:Mark Delivered (productionStatus = delivered);
+:View 45% Revenue Share in Payments & Analytics;
+stop
+@enduml

@@ -1,0 +1,27 @@
+---
+title: Activity Diagram C - Merchandise Purchase (AS-IS)
+---
+flowchart TD
+  S([Start]) --> B1[Buyer Browses /store]
+  B1 --> B2[Opens Product Detail /product/:id]
+  B2 --> B3{User is Fundraiser?}
+  B3 -->|Yes| Block[Disable Purchase & Show Policy Notice]
+  Block --> E([End])
+  B3 -->|No| B4[Select Size, Color & Quantity]
+  B4 --> C1[Add to LocalStorage Cart & Dispatch cartUpdated]
+  C1 --> C2[Open /cart & Adjust Quantities]
+  C2 --> C3[Proceed to /checkout]
+  C3 --> Auth{Authenticated?}
+  Auth -->|No| Login[Redirect to /auth?redirect=/checkout]
+  Login --> C3
+  Auth -->|Yes| Addr[Load Saved Addresses via GET /users/addresses]
+  Addr --> AChoice{Use Saved or New Address?}
+  AChoice -->|Saved| Fill[Prefill Selected Address]
+  AChoice -->|New| Enter[Enter Shipping Form + Optional Save]
+  Fill --> Pay[Submit Order POST /orders]
+  Enter --> Pay
+  Pay --> Sess[Create Mock Checkout Session POST /payment/create-session]
+  Sess --> Split[Backend Computes 50% Org / 45% Maker / 5% Sayrab]
+  Split --> CampUpd[Credit 50% to Campaign amountRaised]
+  CampUpd --> Clear[Clear Cart & Redirect to /order/:id]
+  Clear --> E

@@ -1,0 +1,31 @@
+---
+title: DFD Level 2 - Process 3.0 Donation Management (AS-IS)
+---
+flowchart LR
+  DN[Donor / Guest]
+  FR[Fundraiser]
+
+  P31((3.1 Retrieve Eligible\nCampaign))
+  P32((3.2 Validate Donor Role\n& Campaign Status))
+  P33((3.3 Process Payment &\nCreate Donation))
+  P34((3.4 Update Progress &\nReferral Stats))
+  P35((3.5 Check Withdrawal\nEligibility))
+
+  DS_C[(Campaigns)]
+  DS_D[(Donations)]
+  DS_R[(Referrals)]
+
+  DN -->|Select Campaign| P31
+  DS_C --> P31
+  P31 -->|Campaign State| P32
+  DN -->|Donation Amount & Method| P32
+  P32 -->|Eligible| P33
+  P33 -->|100% Direct Credit, Receipt| DS_D
+  P33 -->|Receipt Number| DN
+  P33 --> P34
+  P34 -->|Increment amountRaised & donorCount| DS_C
+  P34 -->|Update Referral Totals| DS_R
+
+  FR -->|Check Eligibility| P35
+  DS_C --> P35
+  P35 -->|Verified AND Completed Check| FR

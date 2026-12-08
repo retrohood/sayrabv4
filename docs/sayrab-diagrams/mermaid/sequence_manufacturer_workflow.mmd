@@ -1,0 +1,27 @@
+---
+title: SSD 7 - Manufacturer Production and Shipping (AS-IS)
+---
+sequenceDiagram
+  actor A as Platform Admin
+  participant SYS as SAYRAB System
+  actor M as Manufacturer
+  actor F as Fundraiser
+
+  A->>SYS: assignOrderOrTechpack(orderId/quotationId, manufacturerId)
+  SYS-->>M: displayAssignedQueue
+  M->>SYS: viewTechpackOrQuotation(id)
+  SYS-->>M: returnSpecs & CostingBreakdown
+  alt Quotation Proposal Flow
+    M->>SYS: submitProposal(quotationId, unitPrice, leadTime)
+    SYS-->>F: notifyProposalReceived
+    F->>SYS: acceptProposal(quotationId)
+  end
+  M->>SYS: acceptProductionOrder(orderId, action = accept)
+  SYS-->>M: 200 Order Accepted
+  M->>SYS: updateProductionStatus(orderId, in_production -> quality_check, bulkProgress)
+  SYS-->>A: syncOrder & ProductionStatus
+  M->>SYS: generateShipment(orderId, carrier, trackingNumber)
+  SYS->>SYS: set shippingStatus = shipped & orderStatus = shipped
+  SYS-->>M: 200 Shipment Dispatched
+  M->>SYS: updateProductionStatus(orderId, delivered)
+  SYS-->>A: syncDeliveredStatus

@@ -1,0 +1,43 @@
+@startuml
+title Activity Diagram A - Campaign Creation and Verification (AS-IS)
+
+|Fundraiser|
+start
+:Login to Fundraiser Account;
+:Open Fundraising Tab / Create Campaign;
+:Enter Title, Category, Location, Goal, EndDate, Purpose;
+:Upload Supporting Documents & Media;
+if (Save as Draft?) then (Yes)
+  |System|
+  :Save Campaign (status = draft);
+  :Keep Private from Public;
+  stop
+else (Submit Campaign)
+  |System|
+  :Validate Required Fields & Schema;
+  if (Valid?) then (No)
+    :Return 400 Validation Error;
+    |Fundraiser|
+    :Correct Invalid Fields;
+    detach
+  else (Yes)
+    :Generate Unique Slug & Store Campaign;
+    :Set status = active, verificationStatus = pending_verification;
+    :Publish to Public Listing with Pending Badge;
+  endif
+endif
+
+|Admin|
+:Open Admin Campaigns Queue;
+:Inspect Campaign Details & Supporting Docs;
+if (Approve Campaign?) then (Approve)
+  :Set verificationStatus = verified (or emergency_verified);
+  |System|
+  :Mark Campaign Eligible for Future Withdrawal;
+else (Reject / Suspend)
+  :Set verificationStatus = rejected & rejectionReason;
+  |System|
+  :Hide from Public & Block Donations;
+endif
+stop
+@enduml

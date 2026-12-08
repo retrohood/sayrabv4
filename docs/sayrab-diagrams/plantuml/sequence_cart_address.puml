@@ -1,0 +1,27 @@
+@startuml
+title SSD 9 - Shopping Cart and Saved Delivery Address (AS-IS)
+actor "Buyer / Donor" as B
+participant ":Client LocalStorage" as UI
+participant ":SAYRAB System" as SYS
+
+B -> UI : addCartItem(product, qty, size, color)
+UI -> UI : persist(sayrab_cart_<userId>) & emit(sayrab:cart-updated)
+UI --> B : updateNavbarCartBadge()
+
+B -> SYS : openCheckout()
+SYS -> SYS : getAddresses()
+SYS --> B : returnSavedAddresses (default pre-selected)
+
+alt Select Saved Address
+  B -> B : selectSavedAddress(addressId)
+else Enter & Save New Address
+  B -> B : fillShippingForm(recipient, phone, street, city, state)
+  opt Save for Future Orders
+    B -> SYS : addAddress(newAddress)
+    SYS --> B : 201 Address Saved
+  end
+end
+
+B -> SYS : createOrder(shippingAddress, items)
+SYS --> B : 201 Order Confirmed with Delivery Details
+@enduml

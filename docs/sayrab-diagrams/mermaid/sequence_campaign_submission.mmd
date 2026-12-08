@@ -1,0 +1,23 @@
+---
+title: SSD 2 - Create and Submit Campaign (AS-IS)
+---
+sequenceDiagram
+  actor F as Fundraiser
+  participant SYS as SAYRAB System
+
+  F->>SYS: openCreateCampaign()
+  SYS-->>F: returnCampaignCategories & Form
+  F->>SYS: uploadSupportingDocuments(files)
+  SYS-->>F: returnDocumentURLs
+  F->>SYS: submitCampaign(title, category, location, goal, endDate, purpose, status)
+  SYS->>SYS: validateCampaignInput()
+  alt Validation Fails
+    SYS-->>F: 400 Validation Error
+  else Saved as Draft (status = draft)
+    SYS->>SYS: storeCampaign(status = draft, verificationStatus = pending_verification)
+    SYS-->>F: 201 Draft Saved (Private to Owner & Admin)
+  else Submitted (status = active)
+    SYS->>SYS: storeCampaign(status = active, verificationStatus = pending_verification)
+    SYS->>SYS: updateAdminPendingQueue()
+    SYS-->>F: 201 Campaign Published with Pending Verification Status
+  end

@@ -1,0 +1,77 @@
+@startuml
+title ERD - Merchandise, Store, Design and Orders (AS-IS)
+hide circle
+skinparam linetype ortho
+
+entity "STORE" as STORE {
+  * _id : ObjectId <<PK>>
+  --
+  * owner : ObjectId <<FK, UK>>
+  * storeName : String
+  * merchType : String
+  * organization : String
+  isActive : Boolean
+}
+
+entity "PRODUCT" as PRODUCT {
+  * _id : ObjectId <<PK>>
+  --
+  * name : String
+  slug : String <<UK>>
+  * category : String
+  * price : Number
+  stock : Number
+  branding : String
+  campaignId : ObjectId <<FK>>
+  creator : ObjectId <<FK>>
+}
+
+entity "DESIGN" as DESIGN {
+  * _id : ObjectId <<PK>>
+  --
+  * campaignId : ObjectId <<FK>>
+  * prompt : String
+  status : String
+  approved : Boolean
+  approvedImage : String
+  requestedBy : ObjectId <<FK>>
+}
+
+entity "ORDER" as ORDER {
+  * _id : ObjectId <<PK>>
+  --
+  customerId : ObjectId <<FK>>
+  fundraiserId : ObjectId <<FK>>
+  campaignId : ObjectId <<FK>>
+  quotationId : ObjectId <<FK>>
+  orderType : String
+  * total : Number
+  paymentStatus : String
+  orderStatus : String
+  productionStatus : String
+  shippingStatus : String
+  assignedManufacturer : ObjectId <<FK>>
+  stripeSessionId : String
+}
+
+entity "ORDER_ITEM" as ORDER_ITEM {
+  productId : ObjectId <<FK>>
+  * name : String
+  * quantity : Number
+  * price : Number
+  size : String
+  color : String
+}
+
+USER ||--o| STORE : owns
+USER ||--o{ PRODUCT : creates
+CAMPAIGN ||--o{ PRODUCT : promotes
+CAMPAIGN ||--o{ DESIGN : has
+USER ||--o{ DESIGN : requests
+USER ||--o{ ORDER : places
+CAMPAIGN ||--o{ ORDER : benefits
+ORDER ||--|{ ORDER_ITEM : embeds
+PRODUCT ||--o{ ORDER_ITEM : ordered in
+QUOTATION ||--o{ ORDER : spawns
+MANUFACTURER ||--o{ ORDER : assigned to
+@enduml

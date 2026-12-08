@@ -1,0 +1,39 @@
+---
+title: SAYRAB High-Level System Flow Diagram (AS-IS)
+---
+flowchart TB
+  START([Visitor Opens Public Website]) --> AUTH{Register or Login Required?}
+  AUTH -->|Browse Publicly| PUB[Browse Campaigns & Merch Store]
+  AUTH -->|Authenticate| LOGIN[JWT / OAuth Login by Role]
+
+  %% Fundraiser Campaign Flow
+  LOGIN -->|Fundraiser| F_CAMP[Create Campaign & Upload Documents]
+  F_CAMP --> C_STORE[(Campaign Stored in MongoDB)]
+  C_STORE -->|status: draft| PRIV[Hidden from Public]
+  C_STORE -->|status: active & pending_verification| PUB_VIS[Publicly Visible with Pending Badge]
+  C_STORE --> A_QUEUE[Admin Verification Queue]
+  A_QUEUE -->|Approve| VERIFIED[verificationStatus = verified]
+  A_QUEUE -->|Reject / Suspend| BLOCKED[Hidden & Donations Blocked]
+
+  %% Direct Donation Flow (Strictly Separate from Manufacturing)
+  PUB --> DON_FLOW[Donor Selects Active/Pending Campaign]
+  PUB_VIS --> DON_FLOW
+  DON_FLOW --> DON_PAY[Submit Direct Donation - 100% Campaign Credit]
+  DON_PAY --> DON_REC[(Donation Recorded & amountRaised Updated)]
+  DON_REC --> W_CHECK{Campaign Verified AND Completed/Expired?}
+  W_CHECK -->|Yes| W_REQ[Fundraiser Submits Withdrawal Request]
+  W_CHECK -->|No| W_BLOCK[Withdrawal Blocked]
+  W_REQ --> A_PAY[Admin Reviews & Pays Out Campaign Funds]
+
+  %% Merchandise & Manufacturing Flow
+  PUB --> MERCH_FLOW[Buyer Browses Store & Adds to Cart]
+  MERCH_FLOW --> CHK_OUT[Select Saved Address & Checkout]
+  CHK_OUT --> ORD_REC[(Order Created & Mock Session Recorded)]
+  ORD_REC --> SPLIT[Backend Calculates 50% Org / 45% Maker / 5% Sayrab Split]
+  SPLIT --> A_ASSIGN[Admin Assigns Order & Techpack to Manufacturer]
+  F_CAMP -.->|Instant Quotation / Techpack| Q_ENGINE[Sialkot Costing Engine + Gemini AI]
+  Q_ENGINE --> A_ASSIGN
+  A_ASSIGN --> MFG_WORK[Manufacturer Reviews Techpack, Sends Proposal, Produces Sample/Bulk]
+  MFG_WORK --> SHIP[Manufacturer Updates Production Progress & Courier Tracking]
+  SHIP --> DASH_SYNC[Updated Dashboards: Fundraiser, Donor, Admin, Manufacturer]
+  A_PAY --> DASH_SYNC

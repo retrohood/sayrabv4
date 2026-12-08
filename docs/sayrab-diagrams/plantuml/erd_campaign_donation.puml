@@ -1,0 +1,121 @@
+@startuml
+title ERD - User, Organization, Campaign and Donation (AS-IS)
+hide circle
+skinparam linetype ortho
+
+entity "USER" as USER {
+  * _id : ObjectId <<PK>>
+  --
+  * fullName : String
+  * email : String <<UK>>
+  password : String
+  googleId : String <<UK>>
+  role : String
+  status : String
+  organizationId : ObjectId <<FK>>
+  referralCode : String <<UK>>
+  isVerifiedFundraiser : Boolean
+}
+
+entity "SAVED_ADDRESS" as SAVED_ADDRESS {
+  * _id : ObjectId <<PK>>
+  --
+  * recipientName : String
+  * phone : String
+  * street : String
+  * city : String
+  * state : String
+  * country : String
+  isDefault : Boolean
+}
+
+entity "ORGANIZATION" as ORGANIZATION {
+  * _id : ObjectId <<PK>>
+  --
+  * name : String
+  slug : String <<UK>>
+  leader : ObjectId <<FK>>
+  status : String
+  registrationNumber : String
+  totalRaised : Number
+}
+
+entity "CAMPAIGN" as CAMPAIGN {
+  * _id : ObjectId <<PK>>
+  --
+  * title : String
+  slug : String <<UK>>
+  * category : String
+  * fundingGoal : Number
+  amountRaised : Number
+  * startDate : Date
+  * endDate : Date
+  * organizer : ObjectId <<FK>>
+  organization : ObjectId <<FK>>
+  verificationStatus : String
+  lifecycleStatus : String
+  status : String
+  isEmergency : Boolean
+  isFeatured : Boolean
+}
+
+entity "DONATION" as DONATION {
+  * _id : ObjectId <<PK>>
+  --
+  * campaign : ObjectId <<FK>>
+  donor : ObjectId <<FK>>
+  * donorName : String
+  * amount : Number
+  * paymentMethod : String
+  isAnonymous : Boolean
+  referredBy : ObjectId <<FK>>
+  receiptNumber : String <<UK>>
+  status : String
+}
+
+entity "REFERRAL" as REFERRAL {
+  * _id : ObjectId <<PK>>
+  --
+  * user : ObjectId <<FK>>
+  * campaign : ObjectId <<FK>>
+  * referralCode : String
+  clickCount : Number
+  donationCount : Number
+  amountRaised : Number
+}
+
+entity "REVIEW" as REVIEW {
+  * _id : ObjectId <<PK>>
+  --
+  * author : ObjectId <<FK>>
+  * campaign : ObjectId <<FK>>
+  * campaignName : String
+  * rating : Number
+  * feedback : String
+  isModerated : Boolean
+  isPublished : Boolean
+}
+
+entity "UPLOAD" as UPLOAD {
+  * _id : ObjectId <<PK>>
+  --
+  * owner : ObjectId <<FK>>
+  * name : String
+  * url : String
+  * category : String
+}
+
+USER ||--o{ SAVED_ADDRESS : embeds
+USER ||--o| ORGANIZATION : leads
+ORGANIZATION ||--o{ USER : members
+USER ||--o{ CAMPAIGN : organizes
+ORGANIZATION ||--o{ CAMPAIGN : hosts
+CAMPAIGN ||--o{ DONATION : receives
+USER ||--o{ DONATION : donates
+USER ||--o{ DONATION : refers
+USER ||--o{ REFERRAL : owns
+CAMPAIGN ||--o{ REFERRAL : tracked in
+USER ||--o{ REVIEW : writes
+CAMPAIGN ||--o{ REVIEW : receives
+USER ||--o{ UPLOAD : owns
+@enduml

@@ -1,0 +1,43 @@
+@startuml
+title Activity Diagram C - Merchandise Purchase (AS-IS)
+
+|Buyer|
+start
+:Browse Public Store (/store);
+:Open Product Detail (/product/:id);
+if (Fundraiser Account?) then (Yes)
+  :Block Add-to-Cart (Policy Restriction);
+  stop
+endif
+:Select Size, Color & Quantity;
+:Add to Cart (LocalStorage + Badge Event);
+:Review Cart (/cart) & Click Checkout;
+
+|System|
+if (Authenticated?) then (No)
+  :Redirect to Login (/auth?redirect=/checkout);
+  detach
+endif
+:Fetch Saved Addresses (GET /users/addresses);
+
+|Buyer|
+if (Select Saved Address?) then (Yes)
+  :Choose Existing Saved Address;
+else (New Address)
+  :Enter Delivery Details;
+  if (Save for Future?) then (Yes)
+    |System|
+    :POST /users/addresses;
+  endif
+endif
+
+|Buyer|
+:Submit Order;
+
+|System|
+:POST /orders (Create Order + RevenueSplit 50/45/5);
+:POST /payment/create-session (Mock Session);
+:Credit 50% Org Share to Campaign amountRaised;
+:Clear Cart & Redirect to Order Tracking (/order/:id);
+stop
+@enduml

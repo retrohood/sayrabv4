@@ -1,0 +1,218 @@
+@startuml
+title SAYRAB Unified System Class Diagram (AS-IS)
+skinparam linetype ortho
+
+package "Models & Embedded Schemas" {
+  class User {
+    +ObjectId _id
+    +String fullName
+    +String email
+    -String password
+    +String role
+    +String status
+    +ObjectId organizationId
+    +ObjectId manufacturerId
+    +String referralCode
+    +matchPassword(pw) : Boolean
+    +toPublicJSON() : Object
+  }
+  class SavedAddress {
+    +String recipientName
+    +String phone
+    +String street
+    +String city
+    +Boolean isDefault
+  }
+  class Organization {
+    +ObjectId _id
+    +String name
+    +String status
+    +ObjectId leader
+    +Number totalRaised
+  }
+  class Campaign {
+    +ObjectId _id
+    +String title
+    +String slug
+    +Number fundingGoal
+    +Number amountRaised
+    +String verificationStatus
+    +String lifecycleStatus
+    +String status
+    +daysRemaining() : Number
+    +percentFunded() : Number
+  }
+  class Donation {
+    +ObjectId _id
+    +Number amount
+    +String paymentMethod
+    +String receiptNumber
+    +String status
+  }
+  class Referral {
+    +String referralCode
+    +Number clickCount
+    +Number amountRaised
+  }
+  class Review {
+    +Number rating
+    +String feedback
+    +Boolean isPublished
+  }
+  class Store {
+    +String storeName
+    +String merchType
+  }
+  class Product {
+    +String name
+    +String category
+    +Number price
+    +Number stock
+  }
+  class Design {
+    +String prompt
+    +String status
+    +Boolean approved
+  }
+  class Order {
+    +ObjectId _id
+    +Number total
+    +String paymentStatus
+    +String orderStatus
+    +String productionStatus
+    +String shippingStatus
+    +Object revenueSplit
+  }
+  class OrderItem {
+    +String name
+    +Number quantity
+    +Number price
+    +String size
+  }
+  class Manufacturer {
+    +String name
+    +String email
+    +Number capacityPerMonth
+    +String status
+  }
+  class Quotation {
+    +Mixed designSpec
+    +Mixed calculation
+    +String status
+  }
+  class QuotationMessage {
+    +String senderRole
+    +String message
+  }
+  class Techpack {
+    +String title
+    +String status
+  }
+  class SampleProduction {
+    +String status
+    +String trackingNumber
+  }
+  class WithdrawalRequest {
+    +String status
+    +Number amount
+    +isRefundWindowPassed() : Boolean
+  }
+  class AdminNotification {
+    +String type
+    +String severity
+    +Boolean isRead
+  }
+  class PlatformSettings {
+    +Number platformCommission
+    +Number manufacturerShare
+    +Number organizationShare
+  }
+}
+
+package "Controllers & Services" {
+  class AuthController {
+    +registerDonor()
+    +registerFundraiser()
+    +login()
+    +getAddresses()
+  }
+  class CampaignController {
+    +getCampaigns()
+    +getCampaignBySlug()
+    +createCampaign()
+  }
+  class DonationController {
+    +createDonation()
+    +getMyDonations()
+  }
+  class OrderController {
+    +createOrder()
+    +updateOrderPayment()
+  }
+  class WithdrawalController {
+    +submitWithdrawal()
+    +getMyWithdrawals()
+  }
+  class AdminController {
+    +reviewOrganization()
+    +updateCampaignStatus()
+    +reviewPayout()
+  }
+  class ManufacturerController {
+    +acceptOrRejectOrder()
+    +updateOrderStatus()
+    +generateShipment()
+  }
+  class QuotationController {
+    +analyzeStep1()
+    +calculateDualQuotation()
+    +acceptProposal()
+  }
+  class GeminiTechPackService {
+    +extractTechPackInfo()
+    +identifyLogosAndEmbellishments()
+  }
+  class PricingEngine {
+    +generateQuotation()
+  }
+  class RevenueSplitUtil {
+    +calculateRevenueSplit()
+  }
+}
+
+User "1" *-- "0..*" SavedAddress
+User "1" --> "0..1" Organization
+User "1" --> "0..1" Manufacturer
+Organization "1" --> "0..*" Campaign
+User "1" --> "0..*" Campaign
+Campaign "1" --> "0..*" Donation
+Campaign "1" --> "0..*" Referral
+Campaign "1" --> "0..*" Review
+User "1" --> "0..1" Store
+Campaign "1" --> "0..*" Product
+Campaign "1" --> "0..*" Design
+Order "1" *-- "1..*" OrderItem
+OrderItem "0..*" --> "0..1" Product
+User "1" --> "0..*" Order
+Campaign "1" --> "0..*" Order
+Manufacturer "1" --> "0..*" Order
+Quotation "1" --> "0..*" QuotationMessage
+Manufacturer "0..1" --> "0..*" Quotation
+Manufacturer "0..1" --> "0..*" Techpack
+Techpack "1" --> "0..*" SampleProduction
+Campaign "0..1" --> "0..*" WithdrawalRequest
+
+AuthController ..> User
+CampaignController ..> Campaign
+DonationController ..> Donation
+OrderController ..> Order
+OrderController ..> RevenueSplitUtil
+WithdrawalController ..> WithdrawalRequest
+AdminController ..> Campaign
+AdminController ..> AdminNotification
+AdminController ..> PlatformSettings
+ManufacturerController ..> Order
+QuotationController ..> Quotation
+QuotationController ..> GeminiTechPackService
+QuotationController ..> PricingEngine
+@enduml

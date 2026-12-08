@@ -1,0 +1,22 @@
+---
+title: SSD 8 - Merchandise Revenue Distribution (AS-IS)
+---
+sequenceDiagram
+  actor B as Buyer / Donor
+  participant SYS as SAYRAB System
+  actor A as Platform Admin
+  actor M as Manufacturer
+  actor F as Fundraiser
+
+  B->>SYS: completeMerchandiseOrder(total, paymentStatus = paid)
+  SYS->>SYS: calculateRevenueSplit(total)
+  Note right of SYS: 50% Organization<br/>45% Manufacturer<br/>5% Sayrab Platform
+  SYS->>SYS: persist Order.revenueSplit & credit 50% to Campaign
+  A->>SYS: viewAdminPayoutsAndOverview()
+  SYS-->>A: return 50/45/5 Allocation Breakdown
+  M->>SYS: getManufacturerPayments()
+  SYS-->>M: return Total Earned (45% of Paid Assigned Orders)
+  F->>SYS: getManagerPayouts(managerId)
+  SYS-->>F: return Campaign Raised Balance & Split Summary
+  A->>SYS: reviewPayout(withdrawalId, status = paid)
+  SYS-->>A: 200 Payout Completed

@@ -1,0 +1,108 @@
+@startuml
+left to right direction
+title SAYRAB Unified DFD Level 2 - Complete Connected System (AS-IS)
+
+rectangle "Fundraiser" as FR
+rectangle "Donor / Buyer" as DN
+rectangle "Platform Admin" as AD
+rectangle "Manufacturer" as MF
+rectangle "Google Gemini AI" as AI
+
+database "D1: Users & Addresses" as DS_U
+database "D2: Organizations" as DS_ORG
+database "D3: Campaigns" as DS_C
+database "D4: Donations & Referrals" as DS_D
+database "D5: Products, Stores, Designs" as DS_P
+database "D6: Client Cart" as DS_CART
+database "D7: Orders" as DS_O
+database "D8: Techpacks, Quotations, Samples" as DS_M
+database "D9: WithdrawalRequests" as DS_W
+database "D10: AdminNotifications" as DS_N
+
+package "2.0 Campaign Management" {
+  usecase "2.1 Create &\nUpload Media" as P21
+  usecase "2.2 Validate &\nStore Draft/Active" as P22
+  usecase "2.3 Admin\nVerification Review" as P23
+  usecase "2.4 Lifecycle &\nPublic Filter" as P24
+}
+
+package "3.0 Donation & Referral Management" {
+  usecase "3.1 Validate Donor\n& Eligibility" as P31
+  usecase "3.2 Record 100%\nDirect Donation" as P32
+  usecase "3.3 Update Progress\n& Referrals" as P33
+}
+
+package "4.0 / 5.0 Merchandise & Order Processing" {
+  usecase "4.1 Browse Store &\nSelect Variant" as P41
+  usecase "4.2 Manage Cart &\nSaved Address" as P42
+  usecase "4.3 Mock Checkout &\nCreate Order" as P43
+}
+
+package "6.0 / 7.0 Manufacturing & Logistics" {
+  usecase "6.1 Techpack & AI\nDual Costing" as P61
+  usecase "6.2 Assign Maker\n& Proposal" as P62
+  usecase "6.3 Sample & Bulk\nProduction" as P63
+  usecase "6.4 Shipping &\nTracking" as P64
+}
+
+package "8.0 Financial Management & Payouts" {
+  usecase "8.1 Compute 50/45/5\nMerch Split" as P81
+  usecase "8.2 Check Verified &\nCompleted Gate" as P82
+  usecase "8.3 Admin Payout\nDisbursement" as P83
+}
+
+FR --> DS_ORG : Org Docs
+FR --> P21 : Campaign Info & Media
+P21 --> P22
+P22 --> DS_C
+P22 --> DS_N : Pending Alert
+AD --> P23 : Approve / Reject
+DS_C <--> P23
+DS_C --> P24
+P24 --> DN : Public Campaigns
+
+DN --> P31 : Donate Request
+DS_C --> P31
+P31 --> P32
+P32 --> DS_D
+P32 --> DN : Receipt
+P32 --> P33
+P33 --> DS_C : Increment amountRaised
+P33 --> DS_D : Referral Stats
+
+FR --> DS_P : Store, Designs, Products
+DN --> P41 : Browse / Filter
+DS_P --> P41
+P41 --> P42
+P42 <--> DS_CART
+DS_U <--> P42
+P42 --> P43
+P43 --> DS_O
+P43 --> DN : Order Confirmation
+P43 --> P81 : Paid Merch Order
+
+FR --> P61 : Techpack & Specs
+P61 <--> AI : Vision Extraction
+P61 --> DS_M
+AD --> P62 : Assign Maker
+DS_M <--> P62
+MF --> P62 : Proposal
+P62 --> DS_O
+MF --> P63 : Production Progress
+DS_M <--> P63
+DS_O <--> P63
+P63 --> P64
+MF --> P64 : Carrier & Tracking
+P64 --> DS_O
+P64 --> DN : Tracking Updates
+
+P81 --> DS_C : 50% Org Share
+P81 --> MF : 45% Maker Share
+P81 --> AD : 5% Platform Share
+FR --> P82 : Withdrawal Request
+DS_C --> P82 : Verified & Completed
+P82 --> DS_W
+AD --> P83 : Review & Proof
+DS_W <--> P83
+P83 --> FR : Payout Status
+@enduml

@@ -1,0 +1,30 @@
+---
+title: SAYRAB Master Activity Diagram Overview (AS-IS)
+---
+flowchart TD
+  Start([Start]) --> Role{Select User Role}
+  Role -->|Fundraiser| F1[Create & Submit Campaign]
+  F1 --> F2[Upload Media & Generate Mockups]
+  F2 --> F3[Submit Instant Quotation / Techpack]
+  F3 --> F4{Verified AND Completed?}
+  F4 -->|Yes| F5[Request Withdrawal]
+  F4 -->|No| F6[Wait for Verification / Completion]
+
+  Role -->|Donor / Buyer| D1{Choose Action}
+  D1 -->|Direct Donation| D2[Select Campaign & Donate]
+  D2 --> D3[Generate Receipt & Update Progress]
+  D1 -->|Merchandise| D4[Browse Store & Manage Cart]
+  D4 --> D5[Select Saved Address & Checkout]
+  D5 --> D6[Apply 50/45/5 Split & Assign Maker]
+
+  Role -->|Admin| A1[Verify Organizations & Campaigns]
+  A1 --> A2[Assign Orders & Techpacks]
+  A2 --> A3[Review & Process Payouts]
+
+  Role -->|Manufacturer| M1[Review Techpack & Submit Proposal]
+  M1 --> M2[Produce Sample & Bulk Order]
+  M2 --> M3[Update Shipping & Tracking]
+  M3 --> End([End])
+  F5 --> End
+  D3 --> End
+  A3 --> End

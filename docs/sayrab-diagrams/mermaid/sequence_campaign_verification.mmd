@@ -1,0 +1,20 @@
+---
+title: SSD 4 - Admin Campaign Verification (AS-IS)
+---
+sequenceDiagram
+  actor A as Platform Admin
+  participant SYS as SAYRAB System
+
+  A->>SYS: getAdminCampaigns(statusFilter)
+  SYS-->>A: returnCampaignQueue (with organizer & organization docs)
+  A->>SYS: inspectCampaignAndDocuments(campaignId)
+  SYS-->>A: returnFullCampaignDetails
+  alt Admin Approves Campaign
+    A->>SYS: updateCampaignStatus(id, verificationStatus = verified / emergency_verified)
+    SYS->>SYS: updateVerificationStatus & setFeaturedIfApplicable
+    SYS-->>A: 200 Campaign Verified (Withdrawal Eligibility Unlocked upon Completion)
+  else Admin Rejects or Suspends Campaign
+    A->>SYS: updateCampaignStatus(id, verificationStatus = rejected / status = suspended, reason)
+    SYS->>SYS: updateStatus & excludeFromPublicAndDonations
+    SYS-->>A: 200 Campaign Rejected/Suspended
+  end

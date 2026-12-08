@@ -1,0 +1,73 @@
+---
+title: Class Diagram - Admin and Financial Management Module (AS-IS)
+---
+classDiagram
+  class WithdrawalRequest {
+    +ObjectId _id
+    +ObjectId organization
+    +ObjectId campaign
+    +ObjectId manufacturer
+    +ObjectId order
+    +ObjectId quotation
+    +String recipientType
+    +String accountHolderName
+    +String bankName
+    +String accountNumber
+    +String status
+    +Number amount
+    +Number platformFee
+    +Number manufacturerShare
+    +Number organizationShare
+    +Date eligiblePayoutDate
+    +isRefundWindowPassed() Boolean
+  }
+  class AdminNotification {
+    +ObjectId _id
+    +String type
+    +String title
+    +String message
+    +String severity
+    +Boolean isRead
+  }
+  class PlatformSettings {
+    +ObjectId _id
+    +Number platformCommission
+    +Number manufacturerShare
+    +Number organizationShare
+    +Number payoutDelayDays
+    +Object emailSettings
+    +Object[] shippingProviders
+  }
+  class PlatformStats {
+    +ObjectId _id
+    +Number totalFundsRaised
+    +Number totalCampaignsSupported
+    +Number totalDonors
+    +Number emergencyCampaignsFunded
+  }
+  class WithdrawalController {
+    +submitWithdrawal(req, res)
+    +getMyWithdrawals(req, res)
+  }
+  class PayoutController {
+    +getManagerPayouts(req, res)
+  }
+  class AdminController {
+    +getAdminOverview(req, res)
+    +reviewOrganization(req, res)
+    +updateCampaignStatus(req, res)
+    +reviewPayout(req, res)
+    +listTransactions(req, res)
+    +getAdminReports(req, res)
+    +updatePlatformSettings(req, res)
+  }
+  class RevenueSplitUtil {
+    +calculateRevenueSplit(amount) Object
+  }
+
+  WithdrawalController ..> WithdrawalRequest : creates
+  PayoutController ..> WithdrawalRequest : aggregates
+  AdminController ..> WithdrawalRequest : reviews
+  AdminController ..> AdminNotification : manages
+  AdminController ..> PlatformSettings : configures
+  AdminController ..> RevenueSplitUtil : uses

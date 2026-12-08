@@ -1,0 +1,26 @@
+@startuml
+title SSD 1 - User Registration and Login (AS-IS)
+actor "User (Donor / Fundraiser /\nManufacturer / Admin)" as U
+participant ":SAYRAB System" as SYS
+
+== Registration Flow ==
+U -> SYS : submitRegistration(fullName, email, password, role, details)
+SYS -> SYS : validateFields() & checkUniqueEmail()
+alt Email Already Exists or Invalid Input
+  SYS --> U : 400 Error (Validation / Duplicate Email)
+else Valid New Account
+  SYS -> SYS : hashPassword(bcrypt) & createAccount()
+  SYS -> SYS : generateJWT(id, role)
+  SYS --> U : 201 Account Created + JWT + Profile
+end
+
+== Login Flow ==
+U -> SYS : login(email, password)
+SYS -> SYS : verifyCredentials() & checkStatus()
+alt Invalid Credentials or Suspended
+  SYS --> U : 401/403 Authentication Rejected
+else Valid Credentials
+  SYS -> SYS : generateJWT(id, role)
+  SYS --> U : 200 Authenticated + Role Dashboard Route
+end
+@enduml

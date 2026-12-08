@@ -1,0 +1,40 @@
+@startuml
+left to right direction
+title DFD Level 2 - Process 6/7 Manufacturer and Fulfillment Management (AS-IS)
+
+rectangle "Fundraiser" as FR
+rectangle "Platform Admin" as AD
+rectangle "Manufacturer" as MF
+rectangle "Donor / Buyer" as DN
+rectangle "Google Gemini AI" as AI
+
+usecase "6.1\nTechpack &\nQuotation Intake" as P61
+usecase "6.2\nDual Costing &\nMaker Proposal" as P62
+usecase "6.3\nSample & Bulk\nProduction" as P63
+usecase "6.4\nShipping &\nDelivery Tracking" as P64
+
+database "Techpacks" as DS_T
+database "Quotations & Messages" as DS_Q
+database "SampleProductions" as DS_S
+database "Orders" as DS_O
+
+FR --> P61 : Techpack & Specs
+P61 <--> AI : Extraction
+P61 --> DS_T
+P61 --> DS_Q
+AD --> P62 : Assign Manufacturer
+DS_Q <--> P62
+MF --> P62 : Proposal
+FR --> P62 : Accept Proposal
+P62 --> DS_O : Create / Update Order
+
+MF --> P63 : Production Progress
+DS_T --> P63
+P63 <--> DS_S
+P63 <--> DS_O
+
+MF --> P64 : Carrier & Tracking
+P64 <--> DS_O
+P64 --> DN : Tracking & Delivery
+P64 --> AD : Fulfillment Status
+@enduml

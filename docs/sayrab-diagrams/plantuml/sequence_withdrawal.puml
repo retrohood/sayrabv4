@@ -1,0 +1,26 @@
+@startuml
+title SSD 5 - Campaign Withdrawal Request and Payout (AS-IS)
+actor "Fundraiser" as F
+participant ":SAYRAB System" as SYS
+actor "Platform Admin" as A
+
+F -> SYS : submitWithdrawal(campaignId, bankDetails, walletDetails)
+SYS -> SYS : verifyOwnership() & checkVerificationStatus()
+
+alt Campaign Not Verified
+  SYS --> F : 403 Withdrawal Blocked (Admin Verification Required)
+else Campaign Verified
+  SYS -> SYS : checkCompletionStatus(goal_achieved / expired / completed)
+  alt Campaign Still Active
+    SYS --> F : 400 Withdrawal Blocked (Campaign Not Completed)
+  else Eligible for Withdrawal
+    SYS -> SYS : createWithdrawalRequest(status = requested)
+    SYS --> F : 201 Withdrawal Request Created
+    A -> SYS : listPayouts()
+    SYS --> A : returnPendingWithdrawals()
+    A -> SYS : reviewPayout(id, status = paid / rejected, transferProof)
+    SYS -> SYS : updateWithdrawalStatus()
+    SYS --> A : 200 Payout Processed
+  end
+end
+@enduml

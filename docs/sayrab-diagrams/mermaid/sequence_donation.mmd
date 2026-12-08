@@ -1,0 +1,23 @@
+---
+title: SSD 3 - Browse Campaigns and Donate (AS-IS)
+---
+sequenceDiagram
+  actor D as Donor / Guest Visitor
+  participant SYS as SAYRAB System
+
+  D->>SYS: requestCampaigns(search, category, sort, page)
+  SYS-->>D: returnPublicCampaignList (active & goal_achieved, non-draft, non-rejected)
+  D->>SYS: selectCampaign(slug)
+  SYS->>SYS: updateCampaignLifecycle() & incrementViewCount
+  SYS-->>D: returnCampaignDetails & VerificationBadge
+  D->>SYS: submitDonation(campaignId, amount, paymentMethod, isAnonymous, referralCode)
+  SYS->>SYS: checkDonorRoleNotFundraiser & checkCampaignEligible
+  alt User is Fundraiser Account
+    SYS-->>D: 403 Forbidden (Fundraisers Cannot Donate)
+  else Campaign Rejected, Suspended, Draft, or Concluded
+    SYS-->>D: 400 Error (Campaign Ineligible)
+  else Valid Donation
+    SYS->>SYS: recordDonation(100% amount, receiptNumber)
+    SYS->>SYS: incrementCampaignAmountRaised & updateReferralStats
+    SYS-->>D: 201 Donation Receipt & Updated Progress
+  end

@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+title DFD Level 0 - SAYRAB Context Diagram (AS-IS)
+
+rectangle "Fundraiser" as FR
+rectangle "Donor / Buyer" as DN
+rectangle "Platform Admin" as AD
+rectangle "Manufacturer" as MF
+rectangle "Google Gemini\nAI Service" as AI
+
+usecase "0.0\nSAYRAB Platform\n(Fundraising &\nMerchandise System)" as P0
+
+FR --> P0 : Campaign Info, Docs, Designs,\nQuotation Specs, Withdrawal Requests
+P0 --> FR : Campaign Status, Donation Metrics,\nOrders Received, Analytics, Payout Status
+
+DN --> P0 : Registration, Donation Requests,\nProduct Selections, Addresses, Checkout
+P0 --> DN : Campaign Details, Receipts,\nOrder Status, Tracking, Referrals
+
+AD --> P0 : Org/Campaign Approvals, Maker Assignments,\nPayout Decisions, Platform Settings
+P0 --> AD : Pending Queues, Transactions,\nReports, Admin Notifications
+
+MF --> P0 : Quotation Proposals, Production Updates,\nSample Photos, Tracking Numbers
+P0 --> MF : Assigned Orders, Techpacks,\n45% Payment & Analytics
+
+P0 --> AI : Techpack Image & Garment Context
+AI --> P0 : Extracted Specs & Market Quote
+@enduml

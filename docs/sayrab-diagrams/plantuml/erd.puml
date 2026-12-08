@@ -1,0 +1,260 @@
+@startuml
+title SAYRAB Unified Database ERD - All 20 Collections (AS-IS)
+hide circle
+skinparam linetype ortho
+
+entity "USER" as USER {
+  * _id : ObjectId <<PK>>
+  --
+  * email : String <<UK>>
+  googleId : String <<UK>>
+  role : String
+  status : String
+  organizationId : ObjectId <<FK>>
+  manufacturerId : ObjectId <<FK>>
+  referralCode : String <<UK>>
+}
+
+entity "SAVED_ADDRESS" as SAVED_ADDRESS {
+  * _id : ObjectId <<PK>>
+  --
+  * recipientName : String
+  * city : String
+  * country : String
+  isDefault : Boolean
+}
+
+entity "ORGANIZATION" as ORGANIZATION {
+  * _id : ObjectId <<PK>>
+  --
+  * name : String
+  slug : String <<UK>>
+  leader : ObjectId <<FK>>
+  status : String
+}
+
+entity "CAMPAIGN" as CAMPAIGN {
+  * _id : ObjectId <<PK>>
+  --
+  slug : String <<UK>>
+  * category : String
+  * fundingGoal : Number
+  amountRaised : Number
+  * organizer : ObjectId <<FK>>
+  organization : ObjectId <<FK>>
+  verificationStatus : String
+  lifecycleStatus : String
+  status : String
+}
+
+entity "DONATION" as DONATION {
+  * _id : ObjectId <<PK>>
+  --
+  * campaign : ObjectId <<FK>>
+  donor : ObjectId <<FK>>
+  referredBy : ObjectId <<FK>>
+  receiptNumber : String <<UK>>
+  * amount : Number
+}
+
+entity "REFERRAL" as REFERRAL {
+  * _id : ObjectId <<PK>>
+  --
+  * user : ObjectId <<FK>>
+  * campaign : ObjectId <<FK>>
+  * referralCode : String
+  amountRaised : Number
+}
+
+entity "REVIEW" as REVIEW {
+  * _id : ObjectId <<PK>>
+  --
+  * author : ObjectId <<FK>>
+  * campaign : ObjectId <<FK>>
+  product : ObjectId <<FK>>
+  * rating : Number
+  isPublished : Boolean
+}
+
+entity "UPLOAD" as UPLOAD {
+  * _id : ObjectId <<PK>>
+  --
+  * owner : ObjectId <<FK>>
+  * url : String
+  * category : String
+}
+
+entity "STORE" as STORE {
+  * _id : ObjectId <<PK>>
+  --
+  * owner : ObjectId <<FK, UK>>
+  * storeName : String
+  * merchType : String
+}
+
+entity "PRODUCT" as PRODUCT {
+  * _id : ObjectId <<PK>>
+  --
+  slug : String <<UK>>
+  * category : String
+  * price : Number
+  campaignId : ObjectId <<FK>>
+  creator : ObjectId <<FK>>
+}
+
+entity "DESIGN" as DESIGN {
+  * _id : ObjectId <<PK>>
+  --
+  * campaignId : ObjectId <<FK>>
+  requestedBy : ObjectId <<FK>>
+  status : String
+  approved : Boolean
+}
+
+entity "ORDER" as ORDER {
+  * _id : ObjectId <<PK>>
+  --
+  customerId : ObjectId <<FK>>
+  fundraiserId : ObjectId <<FK>>
+  campaignId : ObjectId <<FK>>
+  quotationId : ObjectId <<FK>>
+  assignedManufacturer : ObjectId <<FK>>
+  * total : Number
+  orderStatus : String
+  productionStatus : String
+}
+
+entity "ORDER_ITEM" as ORDER_ITEM {
+  productId : ObjectId <<FK>>
+  * name : String
+  * quantity : Number
+  * price : Number
+}
+
+entity "MANUFACTURER" as MANUFACTURER {
+  * _id : ObjectId <<PK>>
+  --
+  * name : String
+  * email : String
+  status : String
+}
+
+entity "QUOTATION" as QUOTATION {
+  * _id : ObjectId <<PK>>
+  --
+  * owner : ObjectId <<FK>>
+  campaign : ObjectId <<FK>>
+  assignedManufacturer : ObjectId <<FK>>
+  status : String
+}
+
+entity "QUOTATION_MESSAGE" as QUOTATION_MESSAGE {
+  * _id : ObjectId <<PK>>
+  --
+  * quotation : ObjectId <<FK>>
+  * fundraiser : ObjectId <<FK>>
+  * manufacturer : ObjectId <<FK>>
+  * senderId : ObjectId <<FK>>
+}
+
+entity "TECHPACK" as TECHPACK {
+  * _id : ObjectId <<PK>>
+  --
+  campaign : ObjectId <<FK>>
+  design : ObjectId <<FK>>
+  product : ObjectId <<FK>>
+  assignedManufacturer : ObjectId <<FK>>
+  status : String
+}
+
+entity "SAMPLE_PRODUCTION" as SAMPLE_PRODUCTION {
+  * _id : ObjectId <<PK>>
+  --
+  * techpack : ObjectId <<FK>>
+  campaign : ObjectId <<FK>>
+  product : ObjectId <<FK>>
+  manufacturer : ObjectId <<FK>>
+  status : String
+}
+
+entity "WITHDRAWAL_REQUEST" as WITHDRAWAL_REQUEST {
+  * _id : ObjectId <<PK>>
+  --
+  organization : ObjectId <<FK>>
+  campaign : ObjectId <<FK>>
+  manufacturer : ObjectId <<FK>>
+  order : ObjectId <<FK>>
+  quotation : ObjectId <<FK>>
+  status : String
+  * amount : Number
+}
+
+entity "ADMIN_NOTIFICATION" as ADMIN_NOTIFICATION {
+  * _id : ObjectId <<PK>>
+  --
+  * type : String
+  * severity : String
+  isRead : Boolean
+}
+
+entity "PLATFORM_SETTINGS" as PLATFORM_SETTINGS {
+  * _id : ObjectId <<PK>>
+  --
+  organizationShare : Number
+  manufacturerShare : Number
+  platformCommission : Number
+}
+
+entity "PLATFORM_STATS" as PLATFORM_STATS {
+  * _id : ObjectId <<PK>>
+  --
+  totalFundsRaised : Number
+  totalDonors : Number
+}
+
+USER ||--o{ SAVED_ADDRESS
+USER ||--o| ORGANIZATION
+ORGANIZATION ||--o{ USER
+USER ||--o| MANUFACTURER
+ORGANIZATION ||--o{ CAMPAIGN
+USER ||--o{ CAMPAIGN
+CAMPAIGN ||--o{ DONATION
+USER ||--o{ DONATION
+USER ||--o{ REFERRAL
+CAMPAIGN ||--o{ REFERRAL
+USER ||--o{ REVIEW
+CAMPAIGN ||--o{ REVIEW
+PRODUCT ||--o{ REVIEW
+USER ||--o{ UPLOAD
+USER ||--o| STORE
+CAMPAIGN ||--o{ PRODUCT
+USER ||--o{ PRODUCT
+CAMPAIGN ||--o{ DESIGN
+USER ||--o{ DESIGN
+USER ||--o{ ORDER
+CAMPAIGN ||--o{ ORDER
+QUOTATION ||--o{ ORDER
+MANUFACTURER ||--o{ ORDER
+ORDER ||--|{ ORDER_ITEM
+PRODUCT ||--o{ ORDER_ITEM
+USER ||--o{ QUOTATION
+CAMPAIGN ||--o{ QUOTATION
+MANUFACTURER ||--o{ QUOTATION
+QUOTATION ||--o{ QUOTATION_MESSAGE
+USER ||--o{ QUOTATION_MESSAGE
+MANUFACTURER ||--o{ QUOTATION_MESSAGE
+CAMPAIGN ||--o{ TECHPACK
+DESIGN ||--o{ TECHPACK
+PRODUCT ||--o{ TECHPACK
+MANUFACTURER ||--o{ TECHPACK
+TECHPACK ||--o{ SAMPLE_PRODUCTION
+CAMPAIGN ||--o{ SAMPLE_PRODUCTION
+PRODUCT ||--o{ SAMPLE_PRODUCTION
+MANUFACTURER ||--o{ SAMPLE_PRODUCTION
+ORGANIZATION ||--o{ WITHDRAWAL_REQUEST
+CAMPAIGN ||--o{ WITHDRAWAL_REQUEST
+MANUFACTURER ||--o{ WITHDRAWAL_REQUEST
+ORDER ||--o{ WITHDRAWAL_REQUEST
+QUOTATION ||--o{ WITHDRAWAL_REQUEST
+USER ||--o{ WITHDRAWAL_REQUEST
+@enduml

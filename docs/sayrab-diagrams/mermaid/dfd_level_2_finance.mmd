@@ -1,0 +1,32 @@
+---
+title: DFD Level 2 - Process 8.0 Financial Management and Payouts (AS-IS)
+---
+flowchart LR
+  FR[Fundraiser]
+  AD[Platform Admin]
+  MF[Manufacturer]
+
+  P81((8.1 Retrieve Eligible\nMerch Orders & Donations))
+  P82((8.2 Compute Merchandise\n50/45/5 Revenue Split))
+  P83((8.3 Validate Campaign\nWithdrawal Eligibility))
+  P84((8.4 Admin Payout Review\n& Disbursement))
+
+  DS_O[(Orders)]
+  DS_D[(Donations - 100% Direct)]
+  DS_C[(Campaigns)]
+  DS_W[(WithdrawalRequests)]
+
+  DS_O -->|Paid Merch Orders| P81
+  DS_D -->|100% Direct Donations| P81
+  P81 -->|Merchandise Revenue Only| P82
+  P82 -->|50% Org Share| DS_O
+  P82 -->|45% Manufacturer Share| MF
+  P82 -->|5% Platform Share| AD
+
+  FR -->|Submit Withdrawal Request| P83
+  DS_C -->|Check verified & completed| P83
+  P83 -->|Create WithdrawalRequest| DS_W
+
+  AD -->|Review & Upload Proof| P84
+  DS_W <--> P84
+  P84 -->|Payout Status| FR

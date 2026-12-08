@@ -1,0 +1,33 @@
+---
+title: DFD Level 2 - Process 2.0 Campaign Management (AS-IS)
+---
+flowchart LR
+  FR[Fundraiser]
+  AD[Platform Admin]
+  DN[Donor / Public]
+
+  P21((2.1 Enter Campaign\n& Media Upload))
+  P22((2.2 Validate &\nGenerate Slug))
+  P23((2.3 Store Campaign\nDraft / Active))
+  P24((2.4 Verification\nReview))
+  P25((2.5 Lifecycle &\nPublic Filtering))
+
+  DS_UP[(Uploads)]
+  DS_C[(Campaigns)]
+  DS_N[(AdminNotifications)]
+
+  FR -->|Campaign Media| P21
+  P21 <--> DS_UP
+  P21 -->|Form Data + Media URLs| P22
+  P22 -->|Validated Payload| P23
+  P23 --> DS_C
+  P23 -->|Pending Verification Alert| DS_N
+
+  AD -->|Inspect Pending Queue| P24
+  DS_C <--> P24
+  AD -->|Approve / Reject / Emergency| P24
+  P24 -->|Update verificationStatus| DS_C
+
+  DS_C --> P25
+  P25 -->|Exclude Draft, Rejected, Suspended| DN
+  P25 -->|Auto-Update goal_achieved / expired| DS_C

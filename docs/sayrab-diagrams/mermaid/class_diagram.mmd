@@ -1,0 +1,263 @@
+---
+title: SAYRAB Unified System Class Diagram (AS-IS)
+---
+classDiagram
+  class User {
+    +ObjectId _id
+    +String fullName
+    +String email
+    -String password
+    +String role
+    +String status
+    +ObjectId organizationId
+    +ObjectId manufacturerId
+    +SavedAddress[] savedAddresses
+    +String referralCode
+    +matchPassword(pw) Boolean
+    +toPublicJSON() Object
+  }
+  class SavedAddress {
+    +String recipientName
+    +String phone
+    +String street
+    +String city
+    +String state
+    +Boolean isDefault
+  }
+  class Organization {
+    +ObjectId _id
+    +String name
+    +String status
+    +ObjectId leader
+    +ObjectId[] members
+    +Object bankDetails
+    +Number totalRaised
+  }
+  class Campaign {
+    +ObjectId _id
+    +String title
+    +String slug
+    +String category
+    +Number fundingGoal
+    +Number amountRaised
+    +Date endDate
+    +String verificationStatus
+    +String lifecycleStatus
+    +String status
+    +Boolean isEmergency
+    +daysRemaining() Number
+    +percentFunded() Number
+  }
+  class Donation {
+    +ObjectId _id
+    +ObjectId campaign
+    +ObjectId donor
+    +Number amount
+    +String paymentMethod
+    +String receiptNumber
+    +String status
+  }
+  class Referral {
+    +ObjectId _id
+    +ObjectId user
+    +ObjectId campaign
+    +String referralCode
+    +Number clickCount
+    +Number donationCount
+    +Number amountRaised
+  }
+  class Review {
+    +ObjectId _id
+    +ObjectId author
+    +ObjectId campaign
+    +Number rating
+    +String feedback
+    +Boolean isPublished
+  }
+  class Store {
+    +ObjectId _id
+    +ObjectId owner
+    +String storeName
+    +String merchType
+    +Boolean isActive
+  }
+  class Product {
+    +ObjectId _id
+    +String name
+    +String category
+    +Number price
+    +Number stock
+    +ObjectId campaignId
+  }
+  class Design {
+    +ObjectId _id
+    +ObjectId campaignId
+    +String prompt
+    +String status
+    +Boolean approved
+  }
+  class Order {
+    +ObjectId _id
+    +ObjectId customerId
+    +ObjectId campaignId
+    +ObjectId assignedManufacturer
+    +OrderItem[] products
+    +Number total
+    +String paymentStatus
+    +String orderStatus
+    +String productionStatus
+    +String shippingStatus
+    +Object revenueSplit
+  }
+  class OrderItem {
+    +ObjectId productId
+    +String name
+    +Number quantity
+    +Number price
+    +String size
+    +String color
+  }
+  class Manufacturer {
+    +ObjectId _id
+    +String name
+    +String email
+    +Number capacityPerMonth
+    +String status
+  }
+  class Quotation {
+    +ObjectId _id
+    +ObjectId owner
+    +ObjectId campaign
+    +ObjectId assignedManufacturer
+    +Mixed designSpec
+    +Mixed calculation
+    +String status
+  }
+  class QuotationMessage {
+    +ObjectId _id
+    +ObjectId quotation
+    +ObjectId senderId
+    +String senderRole
+    +String message
+  }
+  class Techpack {
+    +ObjectId _id
+    +String title
+    +ObjectId campaign
+    +ObjectId assignedManufacturer
+    +String status
+  }
+  class SampleProduction {
+    +ObjectId _id
+    +ObjectId techpack
+    +ObjectId manufacturer
+    +String status
+    +String trackingNumber
+  }
+  class WithdrawalRequest {
+    +ObjectId _id
+    +ObjectId campaign
+    +ObjectId organization
+    +ObjectId manufacturer
+    +String status
+    +Number amount
+    +isRefundWindowPassed() Boolean
+  }
+  class AdminNotification {
+    +ObjectId _id
+    +String type
+    +String title
+    +String severity
+    +Boolean isRead
+  }
+  class PlatformSettings {
+    +Number platformCommission
+    +Number manufacturerShare
+    +Number organizationShare
+    +Number payoutDelayDays
+  }
+
+  class AuthController {
+    +registerDonor(req, res)
+    +registerFundraiser(req, res)
+    +login(req, res)
+    +getAddresses(req, res)
+  }
+  class CampaignController {
+    +getCampaigns(req, res)
+    +getCampaignBySlug(req, res)
+    +createCampaign(req, res)
+  }
+  class DonationController {
+    +createDonation(req, res)
+    +getMyDonations(req, res)
+  }
+  class OrderController {
+    +createOrder(req, res)
+    +updateOrderPayment(req, res)
+  }
+  class WithdrawalController {
+    +submitWithdrawal(req, res)
+    +getMyWithdrawals(req, res)
+  }
+  class AdminController {
+    +reviewOrganization(req, res)
+    +updateCampaignStatus(req, res)
+    +reviewPayout(req, res)
+  }
+  class ManufacturerController {
+    +acceptOrRejectOrder(req, res)
+    +updateOrderStatus(req, res)
+    +generateShipment(req, res)
+  }
+  class QuotationController {
+    +analyzeStep1(req, res)
+    +calculateDualQuotation(req, res)
+    +acceptProposal(req, res)
+  }
+  class GeminiTechPackService {
+    +extractTechPackInfo(params)
+    +identifyLogosAndEmbellishments(params)
+  }
+  class PricingEngine {
+    +generateQuotation(designSpec, qty)
+  }
+  class RevenueSplitUtil {
+    +calculateRevenueSplit(amount)
+  }
+
+  User "1" *-- "0..*" SavedAddress : embeds
+  User "1" --> "0..1" Organization : leads
+  User "1" --> "0..1" Manufacturer : linkedTo
+  Organization "1" --> "0..*" Campaign : hosts
+  User "1" --> "0..*" Campaign : organizes
+  Campaign "1" --> "0..*" Donation : receives
+  Campaign "1" --> "0..*" Referral : trackedBy
+  Campaign "1" --> "0..*" Review : has
+  User "1" --> "0..1" Store : owns
+  Campaign "1" --> "0..*" Product : promotes
+  Campaign "1" --> "0..*" Design : has
+  Order "1" *-- "1..*" OrderItem : embeds
+  OrderItem "0..*" --> "0..1" Product : refs
+  User "1" --> "0..*" Order : places
+  Campaign "1" --> "0..*" Order : benefitsFrom
+  Manufacturer "1" --> "0..*" Order : fulfills
+  Quotation "1" --> "0..*" QuotationMessage : threads
+  Manufacturer "0..1" --> "0..*" Quotation : quotes
+  Manufacturer "0..1" --> "0..*" Techpack : assigned
+  Techpack "1" --> "0..*" SampleProduction : spawns
+  Campaign "0..1" --> "0..*" WithdrawalRequest : withdrawsFrom
+
+  AuthController ..> User
+  CampaignController ..> Campaign
+  DonationController ..> Donation
+  OrderController ..> Order
+  OrderController ..> RevenueSplitUtil
+  WithdrawalController ..> WithdrawalRequest
+  AdminController ..> Campaign
+  AdminController ..> AdminNotification
+  AdminController ..> PlatformSettings
+  ManufacturerController ..> Order
+  QuotationController ..> Quotation
+  QuotationController ..> GeminiTechPackService
+  QuotationController ..> PricingEngine

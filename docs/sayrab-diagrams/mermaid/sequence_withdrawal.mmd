@@ -1,0 +1,27 @@
+---
+title: SSD 5 - Campaign Withdrawal Request and Payout (AS-IS)
+---
+sequenceDiagram
+  actor F as Fundraiser
+  participant SYS as SAYRAB System
+  actor A as Platform Admin
+
+  F->>SYS: submitWithdrawal(campaignId, bankName, accountNumber, iban, wallet)
+  SYS->>SYS: verifyOwnership(campaignId, userId)
+  SYS->>SYS: checkVerificationStatus(verified / emergency_verified)
+  alt Campaign Not Verified
+    SYS-->>F: 403 Withdrawal Blocked (Verification Required)
+  else Campaign Verified
+    SYS->>SYS: checkCompletionStatus(goal_achieved / expired / completed)
+    alt Campaign Still Active
+      SYS-->>F: 400 Withdrawal Blocked (Campaign Must Complete First)
+    else Campaign Completed & No Duplicate Request
+      SYS->>SYS: createWithdrawalRequest(status = requested, amount = amountRaised)
+      SYS-->>F: 201 Withdrawal Request Submitted
+      A->>SYS: listPayouts()
+      SYS-->>A: returnPendingWithdrawals
+      A->>SYS: reviewPayout(id, action = paid / rejected, transferProof)
+      SYS->>SYS: updateWithdrawalStatus & recordTransactionId
+      SYS-->>A: 200 Payout Updated
+    end
+  end

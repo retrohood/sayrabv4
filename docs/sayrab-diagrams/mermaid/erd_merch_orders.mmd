@@ -1,0 +1,68 @@
+---
+title: ERD - Merchandise, Store, Design and Orders (AS-IS)
+---
+erDiagram
+  USER ||--o| STORE : owns
+  USER ||--o{ PRODUCT : creates
+  CAMPAIGN ||--o{ PRODUCT : promotes
+  CAMPAIGN ||--o{ DESIGN : has
+  USER ||--o{ DESIGN : requests
+  USER ||--o{ ORDER : places
+  USER ||--o{ ORDER : fundraiser_for
+  CAMPAIGN ||--o{ ORDER : benefits
+  ORDER ||--|{ ORDER_ITEM : embeds
+  PRODUCT ||--o{ ORDER_ITEM : ordered_in
+  QUOTATION ||--o{ ORDER : spawns
+  MANUFACTURER ||--o{ ORDER : assigned_to
+
+  STORE {
+    ObjectId _id PK
+    ObjectId owner FK,UK
+    string storeName
+    string merchType
+    string organization
+    boolean isActive
+  }
+  PRODUCT {
+    ObjectId _id PK
+    string name
+    string slug UK
+    string category
+    number price
+    number stock
+    string branding
+    ObjectId campaignId FK
+    ObjectId creator FK
+  }
+  DESIGN {
+    ObjectId _id PK
+    ObjectId campaignId FK
+    string prompt
+    string status
+    boolean approved
+    string approvedImage
+    ObjectId requestedBy FK
+  }
+  ORDER {
+    ObjectId _id PK
+    ObjectId customerId FK
+    ObjectId fundraiserId FK
+    ObjectId campaignId FK
+    ObjectId quotationId FK
+    string orderType
+    number total
+    string paymentStatus
+    string orderStatus
+    string productionStatus
+    string shippingStatus
+    ObjectId assignedManufacturer FK
+    string stripeSessionId
+  }
+  ORDER_ITEM {
+    ObjectId productId FK
+    string name
+    number quantity
+    number price
+    string size
+    string color
+  }

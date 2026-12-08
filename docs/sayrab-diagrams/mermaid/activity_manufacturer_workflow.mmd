@@ -1,0 +1,28 @@
+---
+title: Activity Diagram D - Manufacturer Workflow (AS-IS)
+---
+flowchart TD
+  S([Start]) --> A1[Admin Assigns Order / Techpack / Quotation to Manufacturer]
+  A1 --> M1[Manufacturer Views Assigned Queue]
+  M1 --> T1{Techpack Available?}
+  T1 -->|Yes| T2[Review Techpack & Action: Accept / Request Revision]
+  T1 -->|Quotation Flow| Q1[Review DesignSpec & Costing Engine Output]
+  Q1 --> Q2[Submit Manufacturer Proposal]
+  Q2 --> F1{Fundraiser Accepts Proposal?}
+  F1 -->|Revision| Q2
+  F1 -->|Accept| O1[Production Order Accepted]
+  T2 --> O1
+
+  O1 --> D1{Accept Production Order?}
+  D1 -->|Reject| Rej[Set productionStatus = rejected & Reason]
+  Rej --> E([End])
+  D1 -->|Accept| Samp{Sample Required?}
+  Samp -->|Yes| SP1[Sample Production: sample_in_production -> sample_completed -> sample_shipped]
+  SP1 --> SP2{Leader Approves Sample?}
+  SP2 -->|Rejected| SP1
+  SP2 -->|Approved| Bulk
+  Samp -->|No| Bulk[Bulk Production: in_production -> quality_check]
+  Bulk --> Ship[Update shippingStatus = ready_to_ship -> shipped + Tracking]
+  Ship --> Del[Deliver Order: productionStatus = delivered]
+  Del --> Pay[Track 45% Manufacturer Revenue Share in Payments Tab]
+  Pay --> E
