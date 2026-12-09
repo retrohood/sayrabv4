@@ -14,6 +14,8 @@ import {
   demoAddressesStore,
 } from '../utils/demoAuth.js';
 
+const isProduction = () => process.env.NODE_ENV === 'production';
+
 const handleAuthError = (res, error) => {
   const databaseUnavailable =
     error.name === 'MongooseServerSelectionError' ||
@@ -23,11 +25,11 @@ const handleAuthError = (res, error) => {
 
   if (databaseUnavailable) {
     return res.status(503).json({
-      message: 'Database is not connected. Please start MongoDB and try again.',
+      message: 'The service is temporarily unavailable. Please try again later.',
     });
   }
 
-  return res.status(500).json({ message: error.message });
+  return res.status(500).json({ message: 'Authentication request could not be completed.' });
 };
 
 const getClientRedirectUrl = (redirectPath = '/dashboard') => {
@@ -180,6 +182,9 @@ export const registerDonor = async (req, res) => {
     const { fullName, email, password, phone } = req.body;
 
     if (!isDatabaseConnected(mongoose)) {
+      if (isProduction()) {
+        return res.status(503).json({ message: 'The service is temporarily unavailable. Please try again later.' });
+      }
       const user = createDemoUser({ fullName, email, phone, role: USER_ROLES.CUSTOMER });
       return res.status(201).json({
         token: generateDemoAuthToken(user),
@@ -217,6 +222,9 @@ export const registerFundraiser = async (req, res) => {
     const { fullName, email, password, phone, cnic, address } = req.body;
 
     if (!isDatabaseConnected(mongoose)) {
+      if (isProduction()) {
+        return res.status(503).json({ message: 'The service is temporarily unavailable. Please try again later.' });
+      }
       const user = createDemoUser({
         fullName,
         email,
@@ -263,6 +271,9 @@ export const registerManufacturer = async (req, res) => {
     const { fullName, email, password, phone, companyName, address, specialties } = req.body;
 
     if (!isDatabaseConnected(mongoose)) {
+      if (isProduction()) {
+        return res.status(503).json({ message: 'The service is temporarily unavailable. Please try again later.' });
+      }
       const user = createDemoUser({
         fullName,
         email,
@@ -328,6 +339,9 @@ export const registerAdmin = async (req, res) => {
     }
 
     if (!isDatabaseConnected(mongoose)) {
+      if (isProduction()) {
+        return res.status(503).json({ message: 'The service is temporarily unavailable. Please try again later.' });
+      }
       const user = createDemoUser({
         fullName,
         email,
@@ -371,9 +385,14 @@ export const login = async (req, res) => {
     const { email, password } = req.body;
 
     if (!isDatabaseConnected(mongoose)) {
+      if (isProduction()) {
+        return res.status(503).json({
+          message: 'The service is temporarily unavailable. Please try again later.',
+        });
+      }
       if (!isDemoLogin(email, password)) {
         return res.status(401).json({
-          message: 'Use demo@sayrab.local, admin@sayrab.com, or manufacturer@sayrab.com with password123 until MongoDB is connected.',
+          message: 'Incorrect email or password.',
         });
       }
 
@@ -394,7 +413,7 @@ export const login = async (req, res) => {
 
     let user = await User.findOne({ email: email?.toLowerCase() });
 
-    if (!user && email?.toLowerCase() === 'admin@sayrab.com' && (password === 'password123' || password === 'admin123')) {
+    if (!isProduction() && !user && email?.toLowerCase() === 'admin@sayrab.com' && (password === 'password123' || password === 'admin123')) {
       user = await User.create({
         fullName: 'Sayrab Platform Admin',
         name: 'Sayrab Platform Admin',
@@ -406,7 +425,7 @@ export const login = async (req, res) => {
       });
     }
 
-    if (!user && email?.toLowerCase() === 'manufacturer@sayrab.com' && password === 'password123') {
+    if (!isProduction() && !user && email?.toLowerCase() === 'manufacturer@sayrab.com' && password === 'password123') {
       user = await User.create({
         fullName: 'Sayrab Manufacturer',
         name: 'Sayrab Manufacturer',
@@ -419,7 +438,7 @@ export const login = async (req, res) => {
     }
 
     if (!user || !(await user.matchPassword(password))) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({ message: 'Incorrect email or password.' });
     }
 
     res.json({

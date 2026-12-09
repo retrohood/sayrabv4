@@ -1,5 +1,58 @@
-import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
+import { Component, lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
+
+class DashboardErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: error?.message || 'Unexpected rendering error' };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, errorMessage: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="bg-white rounded-2xl border border-red-200 p-8 text-center space-y-3 shadow-xs">
+          <p className="text-base font-black text-[#10182b]">Something went wrong loading this section</p>
+          <p className="text-xs text-[#64748b]">
+            Please try again or return to the dashboard overview.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMessage: '' });
+                this.props.onRetry?.();
+              }}
+              className="px-4 py-2 rounded-xl bg-[#89ca2e] hover:bg-[#78b327] text-[#10182b] text-xs font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMessage: '' });
+                this.props.onReset?.();
+              }}
+              className="px-4 py-2 rounded-xl bg-[#f7f9f5] border border-[#e5e9e3] text-[#10182b] text-xs font-bold cursor-pointer"
+            >
+              Back to Overview
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../utils/format';
@@ -66,6 +119,8 @@ export default function Dashboard() {
     availableBalance: 0,
   });
   const [campaigns, setCampaigns] = useState([]);
+  const [campaignsLoading, setCampaignsLoading] = useState(false);
+  const [campaignsError, setCampaignsError] = useState('');
   const [donations, setDonations] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
   const [uploads, setUploads] = useState([]);
@@ -335,8 +390,11 @@ export default function Dashboard() {
 
     // Load Fundraiser Specific Data
     if (isFundraiser) {
+      setCampaignsLoading(true);
+      setCampaignsError('');
       api.get('/campaigns/my').then((res) => {
-        const campaignsData = Array.isArray(res.data) ? res.data : [];
+        const raw = res.data?.campaigns || res.data;
+        const campaignsData = Array.isArray(raw) ? raw.filter(Boolean) : [];
         setCampaigns(campaignsData);
 
         const total = campaignsData.reduce(
@@ -353,7 +411,12 @@ export default function Dashboard() {
           activeCampaigns: active,
           availableBalance: Math.max(0, total * 0.95),
         }));
-      }).catch(() => setCampaigns([]));
+      }).catch((err) => {
+        setCampaigns([]);
+        setCampaignsError(err.response?.data?.message || 'Unable to load your campaigns. Please try again.');
+      }).finally(() => {
+        setCampaignsLoading(false);
+      });
 
       // Withdrawals
       api.get('/withdrawals/my')
@@ -396,7 +459,7 @@ export default function Dashboard() {
 
   function selectDashboardTab(tab) {
     setActiveTab(tab);
-    if (workspaceRoute) navigate('/dashboard');
+    navigate(`/dashboard?tab=${encodeURIComponent(tab)}`);
   }
 
   if (workspaceRoute && !canOpenWorkspace) {
@@ -432,6 +495,11 @@ export default function Dashboard() {
 
         {/* Content Viewport */}
         <main className={workspaceSection ? 'min-w-0 flex-1 p-3 sm:p-5 lg:p-7' : 'min-w-0 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-hidden'}>
+          <DashboardErrorBoundary
+            resetKey={`${location.pathname}${location.search}:${activeTab}`}
+            onRetry={loadInitialData}
+            onReset={() => selectDashboardTab(isFundraiser ? 'overview' : 'donor_overview')}
+          >
           {workspaceSection ? (
             <Suspense fallback={<p role="status" className="p-6 text-sm text-[#64748b]">Opening Brand Workspace…</p>}>
               {workspaceSection === 'design-studio' && <DesignStudio />}
@@ -461,11 +529,14 @@ export default function Dashboard() {
           {activeTab === 'campaigns' && isFundraiser && (
             <FundraiserCampaignsView
               campaigns={campaigns}
+              loading={campaignsLoading}
+              error={campaignsError}
+              onRetry={loadInitialData}
               setCampaigns={setCampaigns}
-              setActiveTab={setActiveTab}
+              setActiveTab={selectDashboardTab}
               onInitiateWithdrawal={(camp) => {
                 setWithdrawCampaign(camp);
-                setActiveTab('payouts');
+                selectDashboardTab('payouts');
               }}
             />
           )}
@@ -613,6 +684,7 @@ export default function Dashboard() {
             />
           )}
           </>}
+          </DashboardErrorBoundary>
         </main>
       </div>
 
