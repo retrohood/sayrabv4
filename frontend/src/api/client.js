@@ -1,7 +1,11 @@
 import axios from 'axios';
 
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const baseURL = rawApiUrl || '/api';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL,
+  timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -23,13 +27,19 @@ api.interceptors.response.use(
     ) {
       return Promise.reject(
         new Error(
-          'API returned HTML instead of JSON. This typically happens when VITE_API_URL is not configured correctly on Vercel, causing requests to be rewritten to index.html.'
+          'Unable to connect to the server. Please try again later.'
         )
       );
     }
     return response;
   },
   (error) => {
+    if (error.response?.status === 401 && localStorage.getItem('sayrab_token')) {
+      const msg = error.response?.data?.message || '';
+      if (msg.toLowerCase().includes('token')) {
+        error.userMessage = 'Your session has expired. Please log in again.';
+      }
+    }
     return Promise.reject(error);
   }
 );

@@ -10,7 +10,6 @@ import {
   ShieldAlert,
   ArrowRight,
   ArrowLeft,
-  Sparkles,
   Lock,
   Mail,
   User,
@@ -29,8 +28,6 @@ const ROLES = [
     description: 'Support verified causes, shop merchandise, and track donations.',
     color: 'bg-[#89ca2e] text-white',
     badgeColor: 'bg-[#89ca2e]/15 text-[#367c35]',
-    demoEmail: 'demo@sayrab.local',
-    demoPass: 'password123',
   },
   {
     id: 'fundraiser',
@@ -39,8 +36,6 @@ const ROLES = [
     description: 'Launch fundraising campaigns, create custom merch, and receive payouts.',
     color: 'bg-[#367c35] text-white',
     badgeColor: 'bg-[#367c35]/15 text-[#367c35]',
-    demoEmail: 'ahmed@example.com',
-    demoPass: 'password123',
   },
   {
     id: 'manufacturer',
@@ -49,8 +44,6 @@ const ROLES = [
     description: 'Produce merchandise, review tech packs, and fulfill quotation orders.',
     color: 'bg-[#10182b] text-white',
     badgeColor: 'bg-[#10182b]/10 text-[#10182b]',
-    demoEmail: 'manufacturer@sayrab.com',
-    demoPass: 'password123',
   },
   {
     id: 'admin',
@@ -59,8 +52,6 @@ const ROLES = [
     description: 'Manage platform operations, payouts, campaigns, and approvals.',
     color: 'bg-[#10182b] text-white',
     badgeColor: 'bg-purple-100 text-purple-700',
-    demoEmail: 'admin@sayrab.com',
-    demoPass: 'password123',
   },
 ];
 
@@ -214,18 +205,6 @@ export default function Auth() {
     setError('');
   };
 
-  const handleFillDemo = (roleId) => {
-    const roleConfig = ROLES.find((r) => r.id === roleId);
-    if (!roleConfig) return;
-    setTab(roleId);
-    setForm((prev) => ({
-      ...prev,
-      email: roleConfig.demoEmail,
-      password: roleConfig.demoPass,
-    }));
-    setError('');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -341,18 +320,23 @@ export default function Auth() {
         navigate(redirect);
       }
     } catch (err) {
+      const status = err.response?.status;
       const serverMessage = err.response?.data?.message;
-      const networkMessage = err.response
-        ? 'Authentication failed'
-        : 'Unable to reach the server. Please make sure the backend and MongoDB are running.';
-      setError(serverMessage || networkMessage);
+      if (!err.response) {
+        setError('Unable to connect to the server. Please try again later.');
+      } else if (status === 503) {
+        setError('The service is temporarily unavailable. Please try again later.');
+      } else if (status === 401) {
+        setError(serverMessage || 'Incorrect email or password.');
+      } else {
+        setError(serverMessage || 'Authentication failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const currentRole = ROLES.find((r) => r.id === tab) || ROLES[0];
-  const CurrentIcon = currentRole.icon;
 
   return (
     <div className="min-h-[90vh] bg-[#f7f9f5] flex items-center justify-center px-4 py-12">
@@ -372,7 +356,7 @@ export default function Auth() {
           </p>
         </div>
 
-        {/* 4 Role Selector Tabs */}
+        {/* Role Selector Tabs */}
         <div className="mb-6">
           <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748b] mb-2">
             Select Account Role
@@ -399,26 +383,6 @@ export default function Auth() {
             })}
           </div>
         </div>
-
-        {/* Quick Demo Autofill in Login Mode */}
-        {mode === 'login' && (
-          <div className="mb-5 p-3 rounded-xl bg-[#f7f9f5] border border-[#e5e9e3] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-[#10182b]">
-              <CurrentIcon size={16} className="text-[#367c35] shrink-0" />
-              <div className="leading-tight">
-                <span className="font-bold text-[#10182b] block">{currentRole.label} Portal</span>
-                <span className="text-[10px] text-[#64748b]">{currentRole.demoEmail}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleFillDemo(tab)}
-              className="px-2.5 py-1 text-[11px] font-bold text-[#367c35] bg-[#89ca2e]/20 hover:bg-[#89ca2e]/30 border border-[#89ca2e]/40 rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-xs"
-            >
-              <Sparkles size={12} /> Fill Demo
-            </button>
-          </div>
-        )}
 
         {/* Fundraiser multi-step progress in Register mode */}
         {mode === 'register' && tab === 'fundraiser' && (
@@ -471,7 +435,7 @@ export default function Auth() {
                     href="#forgot"
                     onClick={(e) => {
                       e.preventDefault();
-                      alert('Please contact support@sayrab.com or use the demo credentials to access your account.');
+                      alert('Please contact mohid@sayrab.com for password reset assistance.');
                     }}
                     className="text-[11px] font-semibold text-[#367c35] hover:underline"
                   >
@@ -724,14 +688,11 @@ export default function Auth() {
                       <input
                         name="adminSecretKey"
                         type="password"
-                        placeholder="sayrab-admin-2025"
+                        placeholder="Enter admin security passkey"
                         value={form.adminSecretKey}
                         onChange={handleChange}
                         className="w-full px-3.5 py-2.5 bg-white border border-[#e5e9e3] text-[#10182b] placeholder-[#64748b] rounded-xl text-xs outline-none focus:ring-2 focus:ring-[#89ca2e] focus:border-[#89ca2e] transition-all"
                       />
-                      <p className="text-[10px] text-[#64748b] mt-1">
-                        Default demo passcode is <code className="text-[#367c35] font-mono">sayrab-admin-2025</code> or <code className="text-[#367c35] font-mono">admin123</code>.
-                      </p>
                     </div>
                   )}
                 </>

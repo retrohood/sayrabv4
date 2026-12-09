@@ -188,139 +188,48 @@ export default function Home() {
 
   return (
     <div className="space-y-16 pb-20 bg-[#f7f9f5]">
-      {/* 1. HERO SECTION (Apparel Technology & Purpose-Driven Commerce) */}
-      <section className="relative bg-gradient-to-b from-[#89ca2e]/12 via-[#f7f9f5] to-[#f7f9f5] pt-14 pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#e5e9e3]">
-        <div className="max-w-4xl mx-auto">
-          <div className="space-y-6 text-center">
-            <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#89ca2e]/25 text-[#367c35] text-[10px] sm:text-xs font-black uppercase tracking-wider border border-[#89ca2e]/40 shadow-2xs max-w-full">
-              <Sparkles size={14} className="text-[#367c35] shrink-0" />
-              <span className="truncate sm:whitespace-normal">APPAREL TECHNOLOGY • INTELLIGENT DESIGN • PURPOSE-DRIVEN COMMERCE</span>
-            </div>
-
-            <h1 className="text-[26px] sm:text-4xl lg:text-6xl font-black text-[#10182b] tracking-tight leading-[1.18] sm:leading-[1.12]">
-              Design with Intelligence.{' '}
-              <span className="text-[#367c35] underline decoration-[#89ca2e] decoration-4 underline-offset-8">
-                Manufacture with Intelligence.
-              </span>
-            </h1>
-
-            <p className="text-sm sm:text-lg text-[#64748b] max-w-2xl mx-auto leading-relaxed font-normal">
-              Sayrab is building an intelligent garment design and manufacturing platform powered by agentic AI,
-              domain-specific datasets, and real-world manufacturing intelligence.
-            </p>
-
-            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3.5 pt-2">
-              <Link
-                to="/instant-quotation"
-                className="w-full sm:w-auto justify-center px-6 py-3.5 bg-[#10182b] hover:bg-[#172033] text-white font-black text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center gap-2 active:scale-98"
-              >
-                Get Instant Quotation <ArrowUpRight size={16} className="text-[#89ca2e]" />
-              </Link>
-
-              <Link
-                to="/instant-quotation"
-                className="w-full sm:w-auto justify-center px-6 py-3.5 bg-white hover:bg-slate-50 border-2 border-[#89ca2e] text-[#10182b] font-black text-sm rounded-xl transition-all shadow-xs flex items-center gap-2 active:scale-98"
-              >
-                <ShoppingBag size={16} className="text-[#367c35]" />
-                Open Quotation Engine
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. TRUST AND PLATFORM VALUE PROPOSITIONS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 relative z-10">
-        <div className="bg-white rounded-2xl border border-[#e5e9e3] shadow-md p-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="flex items-center gap-3 p-2">
-            <div className="p-2.5 rounded-xl bg-[#89ca2e]/20 text-[#367c35] shrink-0">
-              <Cpu size={20} />
-            </div>
-            <div>
-              <h4 className="text-xs sm:text-sm font-black text-[#10182b]">AI-Assisted Apparel Design</h4>
-              <p className="text-[11px] text-[#64748b]">Multi-modal garment spec extraction</p>
-            </div>
+      {/* 1. FUNDRAISING HERO SECTION */}
+      <section className="bg-gradient-to-b from-[#89ca2e]/15 via-[#f7f9f5] to-[#f7f9f5] pt-12 pb-10 px-4 sm:px-6 lg:px-8 border-b border-[#e5e9e3]">
+        <div className="max-w-4xl mx-auto text-center space-y-5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#89ca2e]/25 text-[#367c35] text-[10px] sm:text-xs font-black uppercase tracking-wider border border-[#89ca2e]/40 shadow-2xs">
+            <Heart size={14} className="text-[#367c35] shrink-0" />
+            <span>Community Fundraising & Purpose-Driven Merchandise</span>
           </div>
 
-          <div className="flex items-center gap-3 p-2">
-            <div className="p-2.5 rounded-xl bg-[#89ca2e]/20 text-[#367c35] shrink-0">
-              <Layers size={20} />
-            </div>
-            <div>
-              <h4 className="text-xs sm:text-sm font-black text-[#10182b]">Connected Design Workflows</h4>
-              <p className="text-[11px] text-[#64748b]">From sketch to verified tech pack</p>
-            </div>
-          </div>
+          <h1 className="text-3xl sm:text-5xl font-black text-[#10182b] tracking-tight leading-[1.15]">
+            Support Meaningful Causes.{' '}
+            <span className="text-[#367c35] underline decoration-[#89ca2e] decoration-4 underline-offset-8">
+              Create Lasting Impact.
+            </span>
+          </h1>
 
-          <div className="flex items-center gap-3 p-2">
-            <div className="p-2.5 rounded-xl bg-[#89ca2e]/20 text-[#367c35] shrink-0">
-              <Factory size={20} />
-            </div>
-            <div>
-              <h4 className="text-xs sm:text-sm font-black text-[#10182b]">Manufacturing Coordination</h4>
-              <p className="text-[11px] text-[#64748b]">Direct Sialkot industrial bidding</p>
-            </div>
-          </div>
+          <p className="text-sm sm:text-lg text-[#64748b] max-w-2xl mx-auto leading-relaxed">
+            Explore active fundraising campaigns, donate directly to verified causes, and support organizations by purchasing purpose-driven merchandise.
+          </p>
 
-          <div className="flex items-center gap-3 p-2">
-            <div className="p-2.5 rounded-xl bg-[#89ca2e]/20 text-[#367c35] shrink-0">
-              <ShoppingBag size={20} />
-            </div>
-            <div>
-              <h4 className="text-xs sm:text-sm font-black text-[#10182b]">Fundraising & Merchandise</h4>
-              <p className="text-[11px] text-[#64748b]">100% direct gift + 50% merch share</p>
-            </div>
-          </div>
-        </div>
-      </section>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={scrollToCampaigns}
+              className="w-full sm:w-auto justify-center px-6 py-3.5 bg-[#89ca2e] hover:bg-[#7bb926] text-[#10182b] font-black text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center gap-2 cursor-pointer"
+            >
+              Explore Campaigns <ArrowRight size={16} />
+            </button>
 
-      {/* Manufacturing and quotation information */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="bg-white rounded-3xl border border-[#e5e9e3] p-7 sm:p-10 shadow-sm">
-          <div className="max-w-2xl mb-7">
-            <p className="text-[10px] uppercase tracking-wider font-black text-[#367c35]">Our data advantage</p>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#10182b] mt-2">Built on real manufacturing data.</h2>
-            <p className="text-sm text-[#64748b] mt-3 leading-relaxed">
-              Through our industry partner <strong className="text-[#10182b]">RetroHood</strong>, Sayrab is developing
-              specialized intelligence from real garment designs, customization workflows, and manufacturing knowledge.
-            </p>
-          </div>
-          <div className="grid md:grid-cols-4 gap-3">
-            {[
-              ['01', 'Design instructions', 'Natural language + garment mockup'],
-              ['02', 'AI decomposition', 'Garment understanding and planning'],
-              ['03', 'Proprietary data', 'RetroHood garment datasets'],
-              ['04', 'Production output', 'Verified design and cost estimate'],
-            ].map(([step, title, desc]) => (
-              <div key={step} className="rounded-2xl bg-[#f7f9f5] border border-[#e5e9e3] p-4">
-                <span className="text-xs font-black text-[#89ca2e]">{step}</span>
-                <h3 className="font-black text-[#10182b] text-sm mt-3">{title}</h3>
-                <p className="text-[11px] text-[#64748b] mt-1 leading-relaxed">{desc}</p>
-              </div>
-            ))}
-          </div>
-          <a href="https://retrohood.com/?utm_source=sayrab" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-6 text-xs font-black text-[#367c35] hover:underline">
-            Visit our data partner — RetroHood <ArrowUpRight size={14} />
-          </a>
-        </div>
-
-        <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-6">
-          <div className="rounded-3xl bg-[#89ca2e]/15 border border-[#89ca2e]/40 p-7 sm:p-10">
-            <div className="flex items-center gap-2 text-[#367c35] text-[10px] font-black uppercase tracking-wider"><Coins size={15} /> Core technology product</div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#10182b] mt-3">From design to manufacturing cost — instantly.</h2>
-            <p className="text-sm text-[#365314] mt-3 leading-relaxed max-w-2xl">
-              Our quotation engine is designed to evaluate fabric, construction, customization, quantity, and production
-              inputs using proprietary pricing data from Pakistan’s manufacturing ecosystem.
-            </p>
-            <Link to="/instant-quotation" className="inline-flex items-center gap-2 mt-6 px-5 py-3 rounded-xl bg-[#10182b] text-white text-xs font-black hover:bg-[#172033]">
-              Get Instant Quotation <ArrowRight size={15} />
+            <Link
+              to="/start-campaign"
+              className="w-full sm:w-auto justify-center px-6 py-3.5 bg-[#10182b] hover:bg-[#172033] text-white font-black text-sm rounded-xl transition-all shadow-md flex items-center gap-2"
+            >
+              Start a Campaign
             </Link>
-          </div>
-          <div className="rounded-3xl bg-white border border-[#e5e9e3] p-7 sm:p-10 shadow-sm">
-            <p className="text-[10px] uppercase tracking-wider font-black text-[#367c35]">Startup history</p>
-            <h2 className="text-xl font-black text-[#10182b] mt-2">Rooted in industry. Built for the future.</h2>
-            <p className="text-xs text-[#64748b] mt-3 leading-relaxed">Founded in 2022 and supported through the National Incubation Center Faisalabad, Sayrab is evolving from cloud manufacturing into AI-powered garment intelligence.</p>
-            <a href="https://www.nicfaisalabad.com/blog/sayrabs-cloud-tech-a-game-changer-for-manufacturers/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-5 text-xs font-black text-[#367c35] hover:underline">Read the NICF story <ArrowUpRight size={14} /></a>
+
+            <Link
+              to="/store"
+              className="w-full sm:w-auto justify-center px-6 py-3.5 bg-white hover:bg-slate-50 border-2 border-[#89ca2e] text-[#10182b] font-black text-sm rounded-xl transition-all shadow-xs flex items-center gap-2"
+            >
+              <ShoppingBag size={16} className="text-[#367c35]" />
+              Explore Merch Store
+            </Link>
           </div>
         </div>
       </section>

@@ -18,8 +18,22 @@ import {
 import { formatCurrency, formatDate } from '../../../utils/format';
 import api from '../../../api/client';
 
+const getCampaignSummary = (camp) => {
+  if (!camp) return 'Verified fundraising campaign.';
+  if (typeof camp.shortDescription === 'string' && camp.shortDescription.trim()) return camp.shortDescription;
+  if (typeof camp.description === 'string' && camp.description.trim()) return camp.description;
+  if (typeof camp.story === 'string' && camp.story.trim()) return camp.story;
+  if (camp.story && typeof camp.story === 'object') {
+    return camp.story.background || camp.story.currentSituation || camp.story.fundingNeed || 'Verified fundraising campaign.';
+  }
+  return 'Verified fundraising campaign.';
+};
+
 export default function FundraiserCampaignsView({
   campaigns = [],
+  loading = false,
+  error = '',
+  onRetry,
   setCampaigns,
   setActiveTab,
   onInitiateWithdrawal,
@@ -34,13 +48,17 @@ export default function FundraiserCampaignsView({
   const [postingUpdate, setPostingUpdate] = useState(false);
   const [updateMessage, setUpdateMessage] = useState({ text: '', type: '' });
 
-  const filtered = campaigns.filter((camp) => {
+  const safeCampaigns = Array.isArray(campaigns) ? campaigns.filter(Boolean) : [];
+  const filtered = safeCampaigns.filter((camp) => {
+    const statusValue = camp.status || camp.lifecycleStatus || 'active';
     const matchesStatus =
       filterStatus === 'all'
         ? true
         : filterStatus === 'active'
-        ? camp.status === 'active' || camp.status === 'approved'
-        : camp.status === filterStatus;
+        ? statusValue === 'active' || statusValue === 'approved'
+        : filterStatus === 'pending'
+        ? statusValue === 'pending' || camp.verificationStatus === 'pending_verification' || camp.verificationStatus === 'under_review'
+        : statusValue === filterStatus;
 
     const matchesSearch =
       !searchQuery ||
@@ -139,13 +157,38 @@ export default function FundraiserCampaignsView({
         </div>
       </div>
 
-      {/* Campaigns Grid */}
-      {filtered.length === 0 ? (
+      {/* Campaigns Grid / Loading / Error / Empty */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-[#e5e9e3] h-72 animate-pulse" />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="bg-white rounded-2xl border border-red-200 p-10 text-center shadow-xs space-y-3">
+          <AlertCircle size={36} className="mx-auto text-red-500" />
+          <h3 className="text-sm font-bold text-[#10182b]">Unable to load campaigns</h3>
+          <p className="text-xs text-[#64748b] max-w-md mx-auto">{error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="px-4 py-2 rounded-xl bg-[#89ca2e] hover:bg-[#78b327] text-[#10182b] text-xs font-bold transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#e5e9e3] p-12 text-center shadow-xs">
           <Megaphone size={36} className="mx-auto text-[#64748b] mb-3" />
-          <h3 className="text-sm font-bold text-[#10182b]">No campaigns match your filters</h3>
+          <h3 className="text-sm font-bold text-[#10182b]">
+            {safeCampaigns.length === 0 ? 'You have not created any campaigns yet' : 'No campaigns match your filters'}
+          </h3>
           <p className="text-xs text-[#64748b] mt-1 mb-4">
-            Try adjusting your search criteria or create a brand new campaign.
+            {safeCampaigns.length === 0
+              ? 'Launch your first verified fundraising campaign to start collecting donations and merchandise support.'
+              : 'Try adjusting your search criteria or create a brand new campaign.'}
           </p>
           <button
             type="button"
@@ -158,8 +201,13 @@ export default function FundraiserCampaignsView({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {filtered.map((camp) => {
-            const percent = Math.min(100, Math.round(((camp.raisedAmount || 0) / (camp.targetAmount || 1)) * 100));
+            const raised = Number(camp.amountRaised ?? camp.raisedAmount ?? 0) || 0;
+            const goal = Number(camp.fundingGoal ?? camp.targetAmount ?? 0) || 1;
+            const percent = Math.min(100, Math.round((raised / goal) * 100));
             const isApproved = camp.status === 'active' || camp.status === 'approved';
+            const thumb = camp.thumbnail || camp.banner || camp.image || camp.coverImage || '';
+            const days = camp.daysRemaining ?? camp.daysLeft;
+            const publicSlug = camp.slug || camp._id;
 
             return (
               <div
@@ -169,10 +217,10 @@ export default function FundraiserCampaignsView({
                 <div>
                   {/* Image Header with Status */}
                   <div className="h-44 w-full bg-[#f7f9f5] relative overflow-hidden">
-                    {camp.image || camp.coverImage ? (
+                    {thumb ? (
                       <img
-                        src={camp.image || camp.coverImage}
-                        alt={camp.title}
+                        src={thumb}
+                        alt={camp.title || 'Campaign thumbnail'}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -189,7 +237,7 @@ export default function FundraiserCampaignsView({
                           : 'bg-[#10182b] text-white'
                       }`}
                     >
-                      {camp.status || 'Active'}
+                      {camp.status || camp.lifecycleStatus || 'Active'}
                     </span>
                     <span className="absolute bottom-3 left-3 bg-[#10182b]/80 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
                       {camp.category || 'General'}
@@ -199,10 +247,10 @@ export default function FundraiserCampaignsView({
                   {/* Body Content */}
                   <div className="p-5">
                     <h3 className="font-bold text-sm text-[#10182b] line-clamp-1 mb-1">
-                      {camp.title}
+                      {camp.title || 'Untitled Campaign'}
                     </h3>
                     <p className="text-xs text-[#64748b] line-clamp-2 mb-4 leading-relaxed">
-                      {camp.story || camp.description || 'Verified fundraising campaign.'}
+                      {getCampaignSummary(camp)}
                     </p>
 
                     {/* Progress Bar */}
@@ -216,16 +264,16 @@ export default function FundraiserCampaignsView({
                     <div className="flex items-center justify-between text-xs text-[#64748b] mb-4">
                       <div>
                         <strong className="text-[#10182b] font-black text-sm block">
-                          {formatCurrency(camp.raisedAmount || 0)}
+                          {formatCurrency(raised)}
                         </strong>
-                        <span className="text-[10px]">of {formatCurrency(camp.targetAmount)}</span>
+                        <span className="text-[10px]">of {formatCurrency(goal)}</span>
                       </div>
                       <div className="text-right">
                         <strong className="text-[#367c35] font-black text-sm block">
                           {percent}%
                         </strong>
                         <span className="text-[10px] flex items-center gap-0.5 justify-end">
-                          <Clock size={11} /> {camp.daysLeft ? `${camp.daysLeft}d left` : 'Active'}
+                          <Clock size={11} /> {typeof days === 'number' ? `${days}d left` : 'Active'}
                         </span>
                       </div>
                     </div>
@@ -244,7 +292,7 @@ export default function FundraiserCampaignsView({
                       <MessageSquare size={14} />
                     </button>
                     <Link
-                      to={`/campaigns/${camp._id}`}
+                      to={`/campaigns/${publicSlug}`}
                       className="p-2 rounded-lg bg-white border border-[#e5e9e3] text-[#10182b] hover:text-[#367c35] hover:border-[#89ca2e] transition-all"
                       title="View Public Page"
                     >
@@ -252,7 +300,7 @@ export default function FundraiserCampaignsView({
                     </Link>
                   </div>
 
-                  {(camp.raisedAmount || 0) > 0 && (
+                  {raised > 0 && (
                     <button
                       type="button"
                       onClick={() => {
