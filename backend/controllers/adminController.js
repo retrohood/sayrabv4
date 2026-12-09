@@ -588,7 +588,7 @@ export const updateManufacturer = async (req, res) => {
 export const listTechpacks = async (req, res) => {
   try {
     const { status } = req.query;
-    const query = status && status !== 'all' ? { status } : {};
+    const query = { workspaceArchivedAt: { $exists: false }, ...(status && status !== 'all' ? { status } : {}) };
     const techpacks = await Techpack.find(query)
       .populate('campaign', 'title')
       .populate('designer', 'fullName email')
@@ -610,7 +610,7 @@ export const reviewTechpack = async (req, res) => {
       return res.status(400).json({ message: 'Invalid techpack status' });
     }
 
-    const tp = await Techpack.findById(id);
+    const tp = await Techpack.findOne({ _id: id, workspaceArchivedAt: { $exists: false } });
     if (!tp) return res.status(404).json({ message: 'Techpack not found' });
 
     tp.status = status;

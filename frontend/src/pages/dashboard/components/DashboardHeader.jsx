@@ -4,7 +4,6 @@ import {
   Menu,
   X,
   Bell,
-  User,
   LogOut,
   ChevronDown,
   ShieldCheck,
@@ -20,6 +19,8 @@ export default function DashboardHeader({
   logout,
   isSidebarOpen,
   setIsSidebarOpen,
+  useNavigationDrawer = false,
+  title,
   unreadCount = 0,
   onOpenNotifications,
   onOpenCart,
@@ -30,13 +31,13 @@ export default function DashboardHeader({
 
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-[#e5e9e3] shadow-xs">
-      <div className="px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <div className={`h-20 items-center ${title ? 'grid grid-cols-[1fr_auto_1fr] gap-2 px-2 sm:px-5' : 'flex justify-between px-4 sm:px-6 lg:px-8'}`}>
         {/* Left: Mobile Toggle & Brand Logo */}
-        <div className="flex items-center gap-3">
+        <div className={`flex items-center ${title ? 'gap-0.5 sm:gap-3' : 'gap-3'}`}>
           <button
             type="button"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="lg:hidden p-2 rounded-xl text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] transition-colors cursor-pointer"
+            className={`${useNavigationDrawer ? '' : 'lg:hidden'} p-2 rounded-xl text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] transition-colors cursor-pointer`}
             aria-label="Toggle navigation"
             aria-expanded={isSidebarOpen}
             aria-controls="dashboard-sidebar"
@@ -48,12 +49,12 @@ export default function DashboardHeader({
             <img
               src="/sayrab.png"
               alt="Sayrab"
-              className="h-20 w-auto object-contain py-1"
+              className={`h-20 w-auto object-contain py-1 ${title ? 'hidden sm:block' : ''}`}
             />
           </Link>
 
           {/* Role Badge */}
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ml-2 ${
+          {!title && <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ml-2 ${
             isFundraiser
               ? 'bg-[#89ca2e]/10 text-[#367c35] border-[#89ca2e]/30'
               : 'bg-[#367c35]/10 text-[#367c35] border-[#367c35]/30'
@@ -69,14 +70,16 @@ export default function DashboardHeader({
                 <span>Donor Portal</span>
               </>
             )}
-          </div>
+          </div>}
         </div>
 
+        {title && <h1 id="mockup-title" className="text-center text-sm font-black tracking-tight text-[#10182b] sm:text-lg">{title}</h1>}
+
         {/* Right: Quick Links, Notifications & Profile Menu */}
-        <div className="flex items-center gap-3">
+        <div className={`flex items-center gap-3 ${title ? 'justify-self-end' : ''}`}>
           <Link
             to="/campaigns"
-            className="hidden md:flex items-center gap-1 text-xs font-semibold text-[#64748b] hover:text-[#367c35] transition-colors px-2.5 py-1.5 rounded-lg hover:bg-[#f7f9f5]"
+            className={`${title ? 'hidden xl:flex' : 'hidden md:flex'} items-center gap-1 text-xs font-semibold text-[#64748b] hover:text-[#367c35] transition-colors px-2.5 py-1.5 rounded-lg hover:bg-[#f7f9f5]`}
           >
             <span>Public Site</span>
             <ExternalLink size={13} />
@@ -86,7 +89,7 @@ export default function DashboardHeader({
           <button
             type="button"
             onClick={onOpenNotifications}
-            className="relative p-2.5 rounded-xl text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] border border-[#e5e9e3] transition-colors cursor-pointer"
+            className={`${title ? 'hidden sm:block' : ''} relative p-2.5 rounded-xl text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] border border-[#e5e9e3] transition-colors cursor-pointer`}
             aria-label="View notifications"
           >
             <Bell size={18} />

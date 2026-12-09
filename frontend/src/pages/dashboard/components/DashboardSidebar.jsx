@@ -35,6 +35,7 @@ export default function DashboardSidebar({
   setActiveTab,
   isSidebarOpen,
   setIsSidebarOpen,
+  useNavigationDrawer = false,
   isFundraiser,
   canOpenWorkspace,
   logout,
@@ -78,7 +79,7 @@ export default function DashboardSidebar({
     if (to) navigate(to);
     else setActiveTab(tabId);
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    if (window.innerWidth < 1024) {
+    if (useNavigationDrawer || window.innerWidth < 1024) {
       setIsSidebarOpen(false);
     }
   };
@@ -88,7 +89,7 @@ export default function DashboardSidebar({
       {/* Mobile Backdrop */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden backdrop-blur-xs transition-opacity"
+          className={`fixed inset-0 bg-black/40 z-30 backdrop-blur-xs transition-opacity ${useNavigationDrawer ? 'top-20' : 'lg:hidden'}`}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -97,8 +98,9 @@ export default function DashboardSidebar({
       <aside
         id="dashboard-sidebar"
         aria-label="Dashboard sidebar"
-        className={`fixed lg:sticky top-20 left-0 z-40 h-[calc(100vh-5rem)] w-64 shrink-0 bg-white border-r border-[#e5e9e3] flex flex-col justify-between transition-transform duration-300 ease-in-out ${
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        inert={useNavigationDrawer && !isSidebarOpen}
+        className={`fixed top-20 left-0 z-40 h-[calc(100dvh-5rem)] w-64 shrink-0 bg-white border-r border-[#e5e9e3] flex flex-col justify-between transition-transform duration-300 ease-in-out ${useNavigationDrawer ? 'shadow-xl' : 'lg:sticky'} ${
+          isSidebarOpen ? 'translate-x-0' : useNavigationDrawer ? '-translate-x-full invisible' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Navigation Links Scrollable Area */}

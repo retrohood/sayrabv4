@@ -1,6 +1,7 @@
 import { CatalogImage } from './CatalogMedia';
 import { useId, useState } from 'react';
 import { ArrowRight, ImagePlus, Pencil, Plus, Search, X } from 'lucide-react';
+import api from '../api/client';
 import { assetUrl, getWorkflow, list, productSections, sectionItems, standardSizes, withSection } from '../utils/productWorkflow.mjs';
 import { fabricPlacements, sharedFabricHubs, validateFabricSelection } from '../utils/fabric.mjs';
 import { styleKey } from '../utils/workspaceLibrary.mjs';
@@ -47,9 +48,11 @@ function catalogDetails(item, type) {
   return [item.description, item.construction?.annotations?.length && `${item.construction.annotations.length} annotations`].filter(Boolean);
 }
 
-function CatalogDrawer({ type, catalog, choose, close, hubs }) {
+function CatalogDrawer({ type, catalog, choose, close, hubs, categoryFits }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('');
+  const [allFits, setAllFits] = useState(false);
+  if (categoryFits?.length && !allFits) catalog = categoryFits;
   const field = type === 'fits' ? 'fit' : type === 'construction' ? 'construction card' : type.slice(0, -1);
   const groups = new Map();
   for (const asset of catalog) {
@@ -65,6 +68,9 @@ function CatalogDrawer({ type, catalog, choose, close, hubs }) {
     footer={<button type="button" className={secondary} onClick={() => choose(null)}><Plus size={16} /> {type === 'fits' ? 'Create a custom fit' : `Add a custom ${field}`}</button>}>
     {hubs?.length === 1 && <p className="mb-3 text-sm text-[#64748b]">Showing fabrics sourced from {hubs[0]} to match this product’s fabrics.</p>}
     {hubs?.length === 0 && <p className="mb-3 text-sm text-[#64748b]">The fabrics on this product have no shared sourcing hub. You can add a custom fabric.</p>}
+    {!!categoryFits?.length && <button type="button" className={secondary} onClick={() => { setAllFits(!allFits); setGroup(''); }}>
+      {allFits ? 'Show matching fits' : 'Browse all fits'}
+    </button>}
     <div className="mb-4 flex justify-end">
       <label className="relative w-full sm:w-72">
         <Search size={17} className="absolute left-3 top-3 text-[#64748b]" />
@@ -139,15 +145,69 @@ function blankCard(name = 'Measurements') {
   return { name, sizes: [...standardSizes], baseSize: '', rows: [] };
 }
 
-function FitFields({ item, set, asset, editing }) {
+function FitFields({ item, set, asset, editing, uploads, upload, setChartReview, chartReview, setUploading }) {
+  const [reading, setReading] = useState(false);
+  const [readStatus, setReadStatus] = useState('');
   const charts = list(item.cards);
   const update = (index, updates) => set('cards', charts.map((card, i) => i === index ? { ...card, ...updates } : card));
-  return <>
+  function changeChartImage(chartImage) {
+    const retained = charts.filter(({ suggested }) => !suggested);
+    set({ chartImage, cards: retained.length ? retained : [blankCard()] });
+    setChartReview(false);
+    setReadStatus('');
+  }
+
+  async function readChart() {
+    setReading(true);
+    setUploading((count) => count + 1);
+    setReadStatus('');
+    try {
+      const { data } = await api.post('/techpacks/size-chart/read', { uploadId: item.chartImage.uploadId }, { timeout: 25_000 });
+      if (!data.chart) {
+        setReadStatus('No clear measurement table was found. Enter the values from the attached image.');
+        return;
+      }
+      const { unit, sizes, rows } = data.chart;
+      const newChart = { name: 'Measurements from uploaded chart', sizes, rows, baseSize: '', suggested: true };
+      const next = charts.filter((card) => !card.suggested && (card.rows?.length || card.images?.length));
+      if (next.length && unit && unit !== item.unit) {
+        setReadStatus(`The image uses ${unit} while this fit uses ${item.unit}. Create another custom fit to import that chart in its original units.`);
+        return;
+      }
+      set({ cards: [...next, newChart], ...(unit ? { unit } : {}) });
+      setChartReview(true);
+      setReadStatus(unit ? 'Check the suggested measurements against the image.' : 'Check the suggested measurements and select the correct unit.');
+    } catch {
+      setReadStatus('The image is attached. Enter the measurements manually or try reading it again.');
+    } finally {
+      setReading(false);
+      setUploading((count) => count - 1);
+    }
+  }
+
+  return <fieldset className="space-y-4" disabled={reading}>
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
       <Field label="Fit name" value={item.name} onChange={(value) => set('name', value)} required />
       <Options label="Unit" value={item.unit} options={['cm', 'in']} change={(value) => set('unit', value)} required />
     </div>
     {asset && <p className="text-sm font-semibold text-[#367c35]">{asset.id}</p>}
+    {!asset && <div className={`${inset} space-y-3`}>
+      <h3 className={heading}>Custom size chart</h3>
+      {item.chartImage && <Picture src={assetUrl(item.chartImage, uploads)} alt="Uploaded size chart" className="h-52 w-full" />}
+      <div className="flex flex-wrap items-center gap-2">
+        <FileChoice label={item.chartImage ? 'Replace size chart image' : 'Upload size chart image'} upload={upload} onChange={changeChartImage} />
+        {item.chartImage && <>
+          <button type="button" className={secondary} onClick={readChart}>Read measurements</button>
+          <button type="button" className="rounded p-1 text-sm font-semibold text-red-700" onClick={() => changeChartImage(null)}>Remove image</button>
+        </>}
+      </div>
+      <p className="text-xs text-[#64748b]">Upload a PNG, JPEG, or WebP image up to 4 MB. You can also enter measurements directly in the table.</p>
+      {(reading || readStatus) && <p role="status" className="text-sm text-[#526255]">{reading ? 'Reading the size chart…' : readStatus}</p>}
+      {charts.some(({ suggested }) => suggested) && <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={!chartReview} onChange={(event) => setChartReview(!event.target.checked)} />
+        I checked these measurements and their units against the image
+      </label>}
+    </div>}
     {!!list(item.tolerances).length && <div className={inset}>
       <h3 className={heading}>Production tolerance</h3>
       <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
@@ -206,7 +266,7 @@ function FitFields({ item, set, asset, editing }) {
       </div>}
     </section>)}
     {editing && <button type="button" className={secondary} onClick={() => set('cards', [...charts, blankCard(`Card ${charts.length + 1}`)])}><Plus size={16} /> Add chart</button>}
-  </>;
+  </fieldset>;
 }
 
 export function MarkedImage({ src, alt, markers, select, place }) {
@@ -274,6 +334,7 @@ function SectionEditor({ type, asset, original, close, save, saving, product, up
   const [item, setItem] = useState(() => initialItem(type, asset, original));
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(0);
+  const [chartReview, setChartReview] = useState(false);
   const form = useId();
   const set = (field, value) => setItem((current) => ({ ...current, ...(typeof field === 'object' ? field : { [field]: value }) }));
   const trackedUpload = async (...args) => {
@@ -295,6 +356,7 @@ function SectionEditor({ type, asset, original, close, save, saving, product, up
     if (!name?.trim()) invalid = 'Enter a name before saving.';
     if (type === 'fabrics') invalid ||= validateFabricSelection(item, asset);
     if (type === 'fits' && list(item.cards).some((card) => new Set(card.sizes.map((size) => size.trim().toUpperCase())).size !== card.sizes.length)) invalid = 'Use distinct size names within each chart.';
+    if (type === 'fits' && chartReview && item.cards?.some(({ suggested }) => suggested)) invalid = 'Check and confirm the suggested measurements before saving.';
     if (type === 'construction' && custom && !item.artwork) invalid = 'Upload a diagram or garment image for this card.';
     if (type === 'embellishmentPlacements' && !item.artwork && !item.image && !item.text) invalid = 'Add artwork or a text mark.';
     if (type === 'labels' && !item.kind) invalid = 'Choose a label type.';
@@ -305,7 +367,8 @@ function SectionEditor({ type, asset, original, close, save, saving, product, up
     if (type === 'packaging' && item.kind === 'hang-tag' && !list(item.cards).some((card) => card.front || card.back)) invalid = 'Upload artwork for at least one hang-tag card.';
     if (invalid) { setError(invalid); return; }
     setError('');
-    const saved = await save({ ...formItem, imported: false, name: name.trim(), ...(item.tcx?.trim() ? { tcx: item.tcx.trim().toUpperCase().replace(/\s*TCX$/, '') + ' TCX' } : {}) });
+    const saved = await save({ ...formItem, ...(type === 'fits' ? { cards: list(item.cards).map(({ suggested, ...card }) => card) } : {}),
+      imported: false, name: name.trim(), ...(item.tcx?.trim() ? { tcx: item.tcx.trim().toUpperCase().replace(/\s*TCX$/, '') + ' TCX' } : {}) });
     if (!saved) setError('The draft could not be saved. Your changes are still here.');
   }
   return <ProductDialog title={title} drawer={decorate || custom && type === 'construction'} busy={saving || uploading > 0} close={close}
@@ -317,7 +380,7 @@ function SectionEditor({ type, asset, original, close, save, saving, product, up
     <form id={form} onSubmit={submit}>
       <fieldset className="space-y-4" disabled={saving}>
         {(type === 'fabrics' || type === 'trims') && <MaterialFields {...{ item, set, asset, type }} />}
-        {type === 'fits' && <FitFields {...{ item: item.cards ? item : { ...item, cards: [blankCard()], unit: item.unit || 'cm' }, set, asset }} editing={custom || Boolean(original)} />}
+        {type === 'fits' && <FitFields {...{ item, set, asset, uploads, chartReview, setChartReview, setUploading }} upload={trackedUpload} editing={custom || Boolean(original)} />}
         {type === 'construction' && <ConstructionFields {...{ item, set, asset, uploads }} upload={trackedUpload} />}
         {component && <DecorationFields component={component} item={item} set={set} product={product} uploads={uploads} upload={trackedUpload} />}
       </fieldset>
@@ -363,7 +426,7 @@ function SummaryRows({ items, type, assets, uploads, saving, edit, remove }) {
   return <ul className="divide-y divide-[#edf1eb]">
     {items.map((item) => {
       const asset = assets.find((entry) => entry.id === item.assetId);
-      const src = asset?.image || assetUrl(item.artwork || item.front, uploads) || item.image;
+      const src = asset?.image || assetUrl(item.chartImage || item.artwork || item.front, uploads) || item.image;
       const details = [item.assetId, item.placement === 'Others' ? item.customPlacement : item.placement,
         item.color, item.tcx, item.comment, item.cards?.length && `${item.cards.length} ${type === 'fits' ? 'charts' : 'cards'}`,
         item.annotations?.length && `${item.annotations.length} annotations`].filter(Boolean);
@@ -391,6 +454,11 @@ export function WorkflowSections({ product, catalog, materialPickers, saving, sa
   const hubs = active?.stage === 'pick' && active.type === 'fabrics' ? sharedFabricHubs(activeItems, catalog.fabrics) : null;
   const available = active ? stock?.[active.type] ?? catalog[active.type] ?? [] : [];
   const pickerAssets = hubs ? available.filter((asset) => asset.sourcingHubs.some((hub) => hubs.includes(hub))) : available;
+  const productFitKeys = [product.category, product.styleName].filter(Boolean).map(styleKey);
+  const categoryFits = active?.type === 'fits' ? available.filter((asset) =>
+    [asset.category, asset.group, ...list(asset.memberships).map(({ category }) => category),
+      ...list(asset.productCategories).flatMap(({ name, fit }) => [name, `${name} ${fit || ''}`])]
+      .some((category) => category && productFitKeys.includes(styleKey(category)))) : [];
   return <>
     {productSections.map(([type, label]) => {
       const assets = catalog[type] || [];
@@ -404,7 +472,7 @@ export function WorkflowSections({ product, catalog, materialPickers, saving, sa
             remove={(removed) => save(withSection(product, type, items.filter((item) => item.id !== removed.id)))} />}
       </WorkflowSection>;
     })}
-    {active?.stage === 'pick' && <CatalogDrawer type={active.type} catalog={pickerAssets} hubs={hubs} close={() => setActive(null)}
+    {active?.stage === 'pick' && <CatalogDrawer type={active.type} catalog={pickerAssets} hubs={hubs} categoryFits={categoryFits} close={() => setActive(null)}
       choose={(asset) => setActive((current) => ({ ...current, stage: 'edit', asset }))} />}
     {active?.stage === 'edit' && <SectionEditor type={active.type} asset={active.asset} original={active.item}
       close={() => setActive(active.item || !catalogKeys.includes(active.type) ? null : { ...active, stage: 'pick' })}

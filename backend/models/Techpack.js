@@ -9,6 +9,7 @@ const techpackSchema = new mongoose.Schema(
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
     designer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     workspaceCreationKey: { type: String, select: false },
+    workspaceArchivedAt: { type: Date, select: false },
     version: { type: String, default: '1.0' },
     collectionName: { type: String, trim: true, default: 'Untitled Collection' },
     category: { type: String, trim: true, default: '' },

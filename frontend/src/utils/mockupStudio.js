@@ -127,23 +127,23 @@ export async function readUpload(file) {
   }
 }
 
-export async function compactImage(src) {
+export async function compactImage(src, maxSize = 1200) {
   const image = await loadImage(src);
-  const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+  const scale = Math.min(1, maxSize / Math.max(image.naturalWidth, image.naturalHeight));
   const canvas = makeCanvas(image.naturalWidth * scale, image.naturalHeight * scale);
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   const result = canvas.toDataURL('image/webp', 0.85);
-  if (result.length > 2_500_000) return canvas.toDataURL('image/jpeg', 0.75);
   return result;
 }
 
 export function paintStrokes(ctx, strokes, width, height) {
+  const lineGuides = strokes.filter(({ kind, points }) => kind === 'line' && points.length);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const { kind, points, size } of strokes) {
+  for (const { kind, points, size } of [...strokes.filter(({ kind }) => kind !== 'line'), ...lineGuides]) {
     if (!points.length) continue;
     ctx.globalCompositeOperation = kind === 'erase' ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = kind === 'line' ? '#e94924' : '#53a92c';
+    ctx.strokeStyle = kind === 'line' ? '#2563eb' : '#53a92c';
     ctx.lineWidth = size * Math.min(width, height);
     const [start, ...rest] = points;
     ctx.beginPath();
@@ -153,6 +153,20 @@ export function paintStrokes(ctx, strokes, width, height) {
     ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
+  const radius = Math.max(9, Math.min(width, height) * 0.025);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 ${Math.round(radius * 1.2)}px sans-serif`;
+  lineGuides.forEach(({ points: [start] }, index) => {
+    const x = Math.max(radius, Math.min(width - radius, start.x * width));
+    const y = Math.max(radius, Math.min(height - radius, start.y * height));
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.fillText(String(index + 1), x, y);
+  });
 }
 
 export async function compositeImage(src, { layers = [], strokes = [] } = {}) {
@@ -176,6 +190,13 @@ export async function compositeImage(src, { layers = [], strokes = [] } = {}) {
     paintStrokes(marks.getContext('2d'), strokes, width, height);
     context.drawImage(marks, 0, 0);
   }
+  return canvas.toDataURL('image/png');
+}
+
+export async function imageMarkup(src, strokes) {
+  const image = await loadImage(src);
+  const canvas = makeCanvas(image.naturalWidth, image.naturalHeight);
+  paintStrokes(canvas.getContext('2d'), strokes, canvas.width, canvas.height);
   return canvas.toDataURL('image/png');
 }
 

@@ -99,6 +99,7 @@ export default function Dashboard() {
   const workspaceRoute = getBrandWorkspaceRoute(location.pathname);
   const workspaceOverview = workspaceRoute?.section === 'overview';
   const workspaceSection = workspaceOverview ? null : workspaceRoute?.section;
+  const isStudio = workspaceSection === 'design-studio';
   const showDashboard = !workspaceSection && (!workspaceRoute || canOpenWorkspace);
 
   const [selectedTab, setActiveTab] = useState(() => {
@@ -474,6 +475,8 @@ export default function Dashboard() {
         logout={logout}
         isSidebarOpen={isSidebarOpen}
         setIsSidebarOpen={setIsSidebarOpen}
+        useNavigationDrawer={isStudio}
+        title={isStudio ? 'AI Mockup Generator' : undefined}
         unreadCount={2}
         onOpenNotifications={() => selectDashboardTab(isFundraiser ? 'overview' : 'donor_notifications')}
         onOpenCart={() => selectDashboardTab('buyer_cart')}
@@ -487,6 +490,7 @@ export default function Dashboard() {
           setActiveTab={selectDashboardTab}
           isSidebarOpen={isSidebarOpen}
           setIsSidebarOpen={setIsSidebarOpen}
+          useNavigationDrawer={isStudio}
           isFundraiser={isFundraiser}
           canOpenWorkspace={canOpenWorkspace}
           logout={logout}
@@ -494,7 +498,7 @@ export default function Dashboard() {
         />
 
         {/* Content Viewport */}
-        <main className={workspaceSection ? 'min-w-0 flex-1 p-3 sm:p-5 lg:p-7' : 'min-w-0 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-hidden'}>
+        <main className={isStudio ? 'min-w-0 flex-1 px-3 py-3 sm:px-4' : workspaceSection ? 'min-w-0 flex-1 p-3 sm:p-5 lg:p-7' : 'min-w-0 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-hidden'}>
           <DashboardErrorBoundary
             resetKey={`${location.pathname}${location.search}:${activeTab}`}
             onRetry={loadInitialData}

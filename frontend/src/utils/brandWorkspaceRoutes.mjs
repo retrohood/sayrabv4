@@ -4,6 +4,10 @@ export const workspaceLibraryPath = `${brandWorkspacePath}/library`;
 export const designStudioPath = `${brandWorkspacePath}/design-studio`;
 export const instantQuotationPath = `${brandWorkspacePath}/instant-quotation`;
 
+export function studioVersionPath({ projectId, revisionId }) {
+  return `${designStudioPath}?${new URLSearchParams({ project: projectId, revision: revisionId })}`;
+}
+
 const workspaceSections = ['overview', 'products', 'library', 'procurement', 'messages', 'settings', 'design-studio', 'instant-quotation'];
 
 export function getBrandWorkspaceRoute(pathname) {

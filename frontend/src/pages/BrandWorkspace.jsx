@@ -11,7 +11,8 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import QuotationChatModal from '../components/QuotationChatModal';
 import WorkspaceTemplateLibrary from '../components/WorkspaceTemplateLibrary';
-import WorkspaceProductWorkflow, { imageTypes, ProductCatalog } from '../components/WorkspaceProductWorkflow';
+import SavedStudioDesigns from '../components/SavedStudioDesigns';
+import WorkspaceProductWorkflow, { imageTypes, ProductCatalog, ProductDialog, secondary } from '../components/WorkspaceProductWorkflow';
 import { WorkflowSections } from '../components/WorkspaceProductSections';
 import WorkspaceProductReadiness from '../components/WorkspaceProductReadiness';
 import { getWorkflow, newWorkflow, productImage, productWorkspacePath, standardSizes, withWorkflow } from '../utils/productWorkflow.mjs';
@@ -141,6 +142,7 @@ export default function BrandWorkspace({ route }) {
   const [notice, setNotice] = useState('');
   const [chatQuotation, setChatQuotation] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState(null);
 
   if (productPage && draftId !== lastDraftId) setLastDraftId(draftId);
 
@@ -261,6 +263,23 @@ export default function BrandWorkspace({ route }) {
     }
   };
 
+  async function archiveProduct() {
+    if (saveLock.current || !archiveTarget) return;
+    saveLock.current = true;
+    setSaving(true);
+    try {
+      await api.delete(`/techpacks/${encodeURIComponent(archiveTarget._id)}`);
+      setProducts((current) => current.filter(({ _id }) => _id !== archiveTarget._id));
+      setNotice('Draft archived.');
+    } catch (error) {
+      setNotice(error.response?.data?.message || 'Could not archive this draft. Try again.');
+    } finally {
+      setArchiveTarget(null);
+      saveLock.current = false;
+      setSaving(false);
+    }
+  }
+
   async function uploadProductFile(file, imageOnly) {
     if (imageOnly && !imageTypes.split(',').includes(file.type)) {
       setNotice('Choose a PNG, JPEG, or WebP image.');
@@ -364,9 +383,14 @@ export default function BrandWorkspace({ route }) {
         </div> : <GuidedProducts
           tab={productPage === 'new' ? 'catalog' : ['builder', 'catalog'].includes(productTab) ? 'my' : productTab}
           show={showProducts} products={products} loading={loading} uploads={uploads}
-          choose={openStyleEditor} examples={examples} styles={styles}
+          choose={openStyleEditor} examples={examples} styles={styles} onArchive={setArchiveTarget}
         />
       )}
+      {activeArea === 'products' && archiveTarget && <ProductDialog title="Archive draft" busy={saving} close={() => setArchiveTarget(null)}
+        footer={<><button type="button" className={secondary} disabled={saving} onClick={() => setArchiveTarget(null)}>Cancel</button>
+          <button type="button" className={secondary} disabled={saving} onClick={archiveProduct}>Archive draft</button></>}>
+        <p className="text-sm">Archive <strong>{archiveTarget.title}</strong> to remove it from My products. Its saved Design Studio versions will still be in History.</p>
+      </ProductDialog>}
       {activeArea === 'library' && <LibraryView assetId={libraryRoute?.params.assetId} uploads={uploads} loading={uploadsLoading} uploadLoadFailed={uploadLoadFailed}
         catalog={workspaceLibrary} sourceIndex={metadata.libraryIndex.categories} examples={examples} catalogStatus={catalogStatus}
         query={query} setQuery={setQuery} uploading={uploading} uploadAsset={uploadAsset} onUseAsset={useAssetInDraft} hasOpenDraft={Boolean(openLibraryDraft)} onDeleteUpload={deleteUpload} />}
@@ -412,7 +436,7 @@ function editableProduct(product) {
   };
 }
 
-function GuidedProducts({ tab, show, products, loading, uploads, choose, examples, styles }) {
+function GuidedProducts({ tab, show, products, loading, uploads, choose, examples, styles, onArchive }) {
   return <>
     <SectionTitle eyebrow="Product studio" title="Products and tech packs"
       action={<button type="button" onClick={() => show('catalog')} className="inline-flex items-center gap-2 rounded-xl bg-[#89ca2e] px-4 py-3 text-sm font-bold text-[#10182b] transition-colors hover:bg-[#78b327]"><Plus size={16} /> New product</button>} />
@@ -436,6 +460,8 @@ function GuidedProducts({ tab, show, products, loading, uploads, choose, example
             <h3 className="truncate font-bold text-[#10182b]">{item.title}</h3>
             <p className="text-sm text-[#64748b]">{item.collectionName || 'Untitled Collection'}</p>
             <Link to={`${productWorkspacePath}/${encodeURIComponent(item._id)}`} className="inline-flex items-center gap-2 pt-2 text-sm font-bold text-[#367c35]">Open tech pack <ArrowRight size={15} /></Link>
+            {item.status === 'draft' && <button type="button" onClick={() => onArchive(item)}
+              className="ml-4 text-sm font-semibold text-[#526255] hover:underline">Archive draft</button>}
           </div>
         </article>)}
       </div> : <EmptyState icon={Shirt} title="No saved products yet" description="Choose a garment style, start blank, or duplicate an example."
@@ -515,16 +541,19 @@ function LibraryView({ assetId, uploads, loading, uploadLoadFailed, catalog, sou
   const tabClass = (id) => 'rounded-xl px-4 py-2.5 text-sm font-bold ' + (view === id ? 'bg-[#10182b] text-white' : 'text-[#64748b] hover:bg-[#f7f9f5]');
   return <>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-1.5" aria-label="Library view">
+      <div className="flex flex-wrap gap-1 rounded-2xl border border-[#e5e9e3] bg-white p-1.5" aria-label="Library view">
         <button type="button" aria-pressed={view === 'templates'} onClick={() => setView('templates')} className={tabClass('templates')}>Catalog options</button>
         <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')} className={tabClass('files')}>Your uploads <span className="ml-1 opacity-70">{uploads.length}</span></button>
+        <button type="button" aria-pressed={view === 'designs'} onClick={() => setView('designs')} className={tabClass('designs')}>Saved designs</button>
       </div>
       <label className={'inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#89ca2e] px-4 py-2.5 text-sm font-bold text-[#10182b] transition-colors hover:bg-[#78b327] ' + (uploading ? 'opacity-60' : '')}>
         <Upload size={15} />{uploading ? 'Uploading…' : 'Upload image'}
         <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={uploadAsset} />
       </label>
     </div>
-    {view === 'templates' ? templates : <>
+    {view === 'templates' && templates}
+    {view === 'designs' && <SavedStudioDesigns />}
+    {view === 'files' && <>
       <SectionTitle title="Your uploads" />
       {uploads.length > 0 && (
         <div className="flex items-center gap-3 rounded-2xl border border-[#e5e9e3] bg-white p-3">

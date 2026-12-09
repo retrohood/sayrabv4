@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Upload from '../models/Upload.js';
+import Techpack from '../models/Techpack.js';
 import { isDatabaseConnected } from '../utils/demoAuth.js';
 import { inMemoryDB } from '../utils/inMemoryDB.js';
 
@@ -51,6 +52,9 @@ export const deleteUpload = async (req, res) => {
     if (!isDatabaseConnected(mongoose)) {
       const owned = inMemoryDB.uploads.find({ owner: req.user._id }).some((file) => file._id === req.params.id);
       if (!owned) return res.status(404).json({ message: 'Upload not found' });
+      const used = inMemoryDB.techpacks.find({ designer: req.user._id }).some((product) =>
+        product.brandSpec?.workflow?.fits?.some(({ chartImage }) => chartImage?.uploadId === req.params.id));
+      if (used) return res.status(409).json({ message: 'This image is attached to a saved size chart.' });
       const success = inMemoryDB.uploads.delete(req.params.id);
       if (!success) {
         return res.status(404).json({ message: 'Upload not found' });
@@ -64,6 +68,9 @@ export const deleteUpload = async (req, res) => {
     }
     if (upload.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Not authorized' });
+    }
+    if (await Techpack.exists({ designer: req.user._id, 'brandSpec.workflow.fits.chartImage.uploadId': req.params.id })) {
+      return res.status(409).json({ message: 'This image is attached to a saved size chart.' });
     }
     await upload.deleteOne();
     res.json({ message: 'Upload deleted' });

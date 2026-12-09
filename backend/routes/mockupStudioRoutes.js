@@ -5,9 +5,15 @@ import { authorize, protect } from '../middleware/auth.js';
 import { MANAGER_ROLES } from '../constants/index.js';
 import MockupShare from '../models/MockupShare.js';
 import { DEMO_USER_ID } from '../utils/demoAuth.js';
+import { azureFluxSizes, getAzureFluxConfig, renderAzureFlux } from '../services/azureFluxImageService.js';
+import { getOpenAiStudioConfig, openAiStudioOptions, readOpenAiImageSettings, renderOpenAiStudioImages } from '../services/openAiStudioImageService.js';
+import { getStudioRevision, listStudioRevisions, saveStudioRevision } from '../controllers/studioRevisionController.js';
 
 const router = express.Router();
 const requireStudioFundraiser = authorize(...MANAGER_ROLES);
+router.get('/revisions', protect, requireStudioFundraiser, listStudioRevisions);
+router.get('/projects/:projectId/revisions/:revisionId', protect, requireStudioFundraiser, getStudioRevision);
+router.put('/projects/:projectId/revisions/:revisionId', protect, requireStudioFundraiser, saveStudioRevision);
 const inFlight = new Set();
 const lastRequest = new Map();
 const demoShares = new Map();
@@ -28,7 +34,21 @@ const operations = {
   upscale: 'Re-render the exact supplied composition at the requested higher resolution, preserving garment shape, fabric, branding, crop and colors. Use the input as the source of truth.',
 };
 
-const key = () => (process.env.MOCKUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+const geminiKey = () => (process.env.MOCKUP_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+
+function studioImageProvider() {
+  const selected = process.env.MOCKUP_IMAGE_PROVIDER?.trim().toLowerCase();
+  const openai = getOpenAiStudioConfig();
+  if (selected === 'openai' || (!selected && openai.apiKey)) {
+    const imageOptions = openAiStudioOptions(openai.model);
+    return { provider: 'openai', configured: openai.configured, sizes: imageOptions.sizes, imageOptions, openai };
+  }
+  if (selected === 'azure-flux' || (!selected && process.env.MOCKUP_AZURE_FLUX_API_KEY?.trim())) {
+    const azure = getAzureFluxConfig();
+    return { provider: 'azure-flux', configured: Boolean(azure), sizes: azureFluxSizes, azure };
+  }
+  return { provider: 'gemini', configured: Boolean(geminiKey()), sizes: [...sizes] };
+}
 
 function imagePart(value) {
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(value || '');
@@ -42,13 +62,13 @@ function imagePart(value) {
   return { inlineData: { mimeType: match[1], data: match[2] } };
 }
 
-async function render({ parts, ratio, size, quality }) {
+async function renderGemini({ parts, ratio, size, quality }) {
   const model = process.env.MOCKUP_GEMINI_MODEL || 'gemini-3.1-flash-image';
   const detailedModel = process.env.MOCKUP_GEMINI_DETAIL_MODEL || model;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(quality === 'detail' ? detailedModel : model)}:generateContent`, {
     method: 'POST',
     signal: AbortSignal.timeout(150_000),
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key() },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() },
     body: JSON.stringify({
       contents: [{ role: 'user', parts }],
       generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: ratio, imageSize: size } },
@@ -73,7 +93,10 @@ async function render({ parts, ratio, size, quality }) {
   throw new Error('No image was returned. Try adjusting the prompt or references.');
 }
 
-router.get('/status', protect, requireStudioFundraiser, (_req, res) => res.json({ configured: Boolean(key()) }));
+router.get('/status', protect, requireStudioFundraiser, (_req, res) => {
+  const { provider, configured, sizes: renderSizes, imageOptions } = studioImageProvider();
+  res.json({ provider, configured, sizes: renderSizes, imageOptions });
+});
 
 const ownerId = (user) => String(user._id) === DEMO_USER_ID ? `${user._id}:${user.email || ''}` : String(user._id);
 const validToken = /^[\w-]{32}$/;
@@ -127,15 +150,30 @@ router.delete('/shares/:token', protect, requireStudioFundraiser, async (req, re
 
 router.post('/generate', protect, requireStudioFundraiser, async (req, res) => {
   const { mode, operation = 'generate', prompt, ratio, size, quality, count = 1, references = [] } = req.body || {};
-  if (!Object.hasOwn(layouts, mode) || !Object.hasOwn(operations, operation) || !ratios.has(ratio) || !sizes.has(size)
-    || !['fast', 'detail'].includes(quality) || !Number.isInteger(count) || count < 1 || count > 3
+  if (!Object.hasOwn(layouts, mode) || !Object.hasOwn(operations, operation) || !Number.isInteger(count) || count < 1 || count > 3
     || typeof prompt !== 'string' || prompt.length > 3000 || !Array.isArray(references) || references.length > 5) {
     return res.status(400).json({ message: 'Check the render settings, prompt and references.' });
   }
   if ((!prompt.trim() && !references.length) || (operation !== 'generate' && !references.length)) {
     return res.status(400).json({ message: 'Add a prompt or a source image to continue.' });
   }
-  if (!key()) return res.status(503).json({ message: 'Sayrab image generation is not configured.' });
+  const imageProvider = studioImageProvider();
+  if (!imageProvider.configured) return res.status(503).json({ message: 'Sayrab image generation is not configured.' });
+  let openAiSettings;
+  if (imageProvider.openai) {
+    try {
+      const legacy = sizes.has(size) && ['fast', 'detail'].includes(quality);
+      const legacySize = size === '4K' ? '3840x2160' : size === '2K' ? '2560x1440' : { '1:1': '1024x1024', '2:3': '1024x1536' }[ratio] || '1536x1024';
+      openAiSettings = readOpenAiImageSettings(legacy ? { size: legacySize, quality: quality === 'detail' ? 'high' : 'auto' } : req.body);
+    } catch (error) {
+      return res.status(400).json({ message: error.message });
+    }
+  } else if (!ratios.has(ratio) || !sizes.has(size) || !['fast', 'detail'].includes(quality) || !imageProvider.sizes.includes(size)) {
+    if (!imageProvider.azure || !sizes.has(size) || imageProvider.sizes.includes(size)) {
+      return res.status(400).json({ message: 'Check the render resolution, aspect ratio, and engine.' });
+    }
+    return res.status(400).json({ message: 'Azure FLUX supports 1K and 2K renders. Select one of those resolutions.' });
+  }
 
   const owner = ownerId(req.user);
   const now = Date.now();
@@ -147,26 +185,75 @@ router.post('/generate', protect, requireStudioFundraiser, async (req, res) => {
   let inputs;
   try {
     const roles = new Set(['source', 'reference', 'fabric', 'graphic', 'avatar', 'guide']);
-    inputs = references.flatMap(({ role, image } = {}) => {
+    if (openAiSettings) roles.add('markup');
+    inputs = references.map(({ role, image } = {}) => {
       if (!roles.has(role)) throw new Error('A reference has an unsupported role.');
-      return [{ text: `Attached ${role} image:` }, imagePart(image)];
+      return { role, ...imagePart(image) };
     });
+    const markup = inputs.filter(({ role }) => role === 'markup');
+    if (markup.length && (markup.length !== 1 || inputs[0]?.role !== 'source' || markup[0].inlineData.mimeType !== 'image/png')) {
+      throw new Error('A markup overlay needs one matching source image and a PNG overlay.');
+    }
   } catch (error) {
     return res.status(400).json({ message: error.message });
   }
 
   inFlight.add(owner);
   lastRequest.set(owner, now);
+  const partial = Boolean(openAiSettings?.partialImages);
+  const stop = new AbortController();
+  const onClose = () => stop.abort();
+  res.once('close', onClose);
+  const send = (event) => { if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`); };
+  let keepAlive;
   try {
     const instruction = operation === 'spin' ? operations.spin : [layouts[mode], operations[operation]].filter(Boolean).join(' ');
-    const parts = [{ text: `${instruction}\n${quality === 'detail' ? 'Prioritize precise construction and consistent garment details.\n' : ''}Design direction: ${prompt.trim()}` }, ...inputs];
-    const results = await Promise.allSettled(Array.from({ length: count }, () => render({ parts, ratio, size, quality })));
+    const direction = `${instruction}\n${quality === 'detail' ? 'Prioritize precise construction and consistent garment details.\n' : ''}Design direction: ${prompt.trim()}`;
+    const indexedPrompt = [direction, ...inputs.filter(({ role }) => role !== 'markup').map(({ role }, index) => `Image ${index + 1} is the ${role} image.`),
+      inputs.some(({ role }) => role === 'markup') && 'Use the markup overlay on the first image as editing instructions. Apply the requested edits in the marked regions and remove every annotation from the finished image.'
+    ].filter(Boolean).join('\n');
+    if (openAiSettings) {
+      const render = (n, onPartial) => renderOpenAiStudioImages({
+        config: imageProvider.openai, prompt: indexedPrompt, inputs, settings: openAiSettings, count: n, owner, signal: stop.signal, onPartial,
+      });
+      if (!partial) {
+        const images = await render(count);
+        return res.json({ images, incomplete: Math.max(0, count - images.length) });
+      }
+      res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
+      res.flushHeaders();
+      keepAlive = setInterval(() => send({ type: 'heartbeat' }), 15000);
+      const results = await Promise.allSettled(Array.from({ length: count }, (_, index) =>
+        render(1, (image, frame) => send({ type: 'partial', image, index, frame }))));
+      const images = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+      if (!images.length) throw results[0].reason;
+      send({ type: 'complete', images, incomplete: Math.max(0, count - images.length) });
+      return res.end();
+    }
+    const parts = [{ text: direction }, ...inputs.flatMap(({ role, inlineData }) => [{ text: `Attached ${role} image:` }, { inlineData }])];
+    const renderOne = imageProvider.azure
+      ? () => renderAzureFlux({
+        config: imageProvider.azure,
+        prompt: indexedPrompt,
+        references: inputs.map(({ inlineData }) => inlineData.data),
+        ratio, size,
+      })
+      : () => renderGemini({ parts, ratio, size, quality });
+    const results = await Promise.allSettled(Array.from({ length: count }, renderOne));
     const images = results.filter((item) => item.status === 'fulfilled').map((item) => item.value);
     if (!images.length) throw results[0].reason;
     return res.json({ images, incomplete: count - images.length });
   } catch (error) {
-    return res.status(502).json({ message: error.name === 'TimeoutError' ? 'The image service took too long. Try again.' : error.message });
+    const message = error.name === 'TimeoutError' ? 'The image service took too long. Try again.' : error.message;
+    if (res.destroyed) return;
+    if (res.headersSent) {
+      send({ type: 'error', message });
+      return res.end();
+    }
+    return res.status(502).json({ message });
   } finally {
+    clearInterval(keepAlive);
+    res.off('close', onClose);
     inFlight.delete(owner);
   }
 });

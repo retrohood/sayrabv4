@@ -3,6 +3,9 @@ import { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronLeft, ImagePlus, Plus, Search, Shirt, Upload, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { assetUrl, getWorkflow, withWorkflow } from '../utils/productWorkflow.mjs';
+import { studioVersionPath } from '../utils/brandWorkspaceRoutes.mjs';
+import { getSavedMockupViews } from '../utils/studioRevisions';
+import SavedStudioDesigns from './SavedStudioDesigns';
 
 const panel = 'rounded-2xl border border-[#e5e9e3] bg-white';
 export const action = 'inline-flex items-center justify-center gap-2 rounded-xl bg-[#367c35] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2c652c] disabled:opacity-50';
@@ -169,17 +172,42 @@ function MockupsForm({ product, save, saving, upload, uploads }) {
   const workflow = getWorkflow(product);
   const [mockups, setMockups] = useState(workflow.mockups || {});
   const [attaching, setAttaching] = useState(0);
+  const [showDesigns, setShowDesigns] = useState(false);
+  const [source, setSource] = useState(workflow.mockupStudioSource);
+  const [designError, setDesignError] = useState('');
   const initial = workflow.setup === 'mockups';
-  const choose = (side, asset) => setMockups((current) => ({ ...current, [side]: asset }));
-  const commit = (value) => save(withWorkflow(product, { mockups: value, setup: 'materials' }));
+  const choose = (side, asset) => {
+    setMockups((current) => ({ ...current, [side]: asset }));
+    setSource(undefined);
+  };
+  const commit = (value, selected) => save(withWorkflow(product, { mockups: value, setup: 'materials', mockupStudioSource: selected }));
+
+  async function useSavedDesign(design) {
+    setAttaching((count) => count + 1);
+    setDesignError('');
+    try {
+      setMockups(await getSavedMockupViews(design));
+      setSource({ projectId: design.projectId, revisionId: design.revisionId });
+      setShowDesigns(false);
+    } catch {
+      setDesignError('The saved mockup could not be opened. Try again.');
+    } finally {
+      setAttaching((count) => count - 1);
+    }
+  }
   return <section className={`${panel} space-y-4 p-4 sm:p-5`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-lg font-extrabold text-[#10182b]">Mockups</h2><p className="text-sm text-[#64748b]">Add a front and back view. The front is used on the product card.</p></div>
       <div className="flex gap-2">
-        {initial && <button type="button" className={secondary} disabled={saving || attaching > 0} onClick={() => commit(workflow.mockups)}>Skip for now</button>}
-        <button type="button" className={action} disabled={saving || attaching > 0} onClick={() => commit(mockups)}>{saving ? 'Saving…' : 'Save mockups'}</button>
+        {initial && <button type="button" className={secondary} disabled={saving || attaching > 0} onClick={() => commit(workflow.mockups, workflow.mockupStudioSource)}>Skip for now</button>}
+        <button type="button" className={action} disabled={saving || attaching > 0} onClick={() => commit(mockups, source)}>{saving ? 'Saving…' : 'Save mockups'}</button>
       </div>
     </div>
+    <button type="button" className={secondary} disabled={saving || attaching > 0} onClick={() => setShowDesigns(true)}>Choose a saved mockup</button>
+    {showDesigns && <ProductDialog title="Choose a saved mockup" drawer close={() => setShowDesigns(false)} busy={attaching > 0}>
+      {designError && <p role="alert" className="mb-2 text-sm text-red-700">{designError}</p>}
+      <SavedStudioDesigns choose={useSavedDesign} disabled={attaching > 0} />
+    </ProductDialog>}
     <div className="grid gap-3 sm:grid-cols-2">
       {['front', 'back'].map((side) => {
         const src = assetUrl(mockups[side], uploads);
@@ -229,6 +257,7 @@ export function WorkflowSection({ label, items, open, toggle, add, addLabel, chi
 
 export default function WorkspaceProductWorkflow({ product, save, saving, initial, owner, upload, uploads, renderSections, renderAside, back }) {
   const workflow = getWorkflow(product);
+  const source = workflow.mockupStudioSource;
   const [open, setOpen] = useState(() => workflow.setup === 'materials' ? 'fabrics' : '');
   const [details, setDetails] = useState(false);
   const [mockups, setMockups] = useState(false);
@@ -238,6 +267,8 @@ export default function WorkspaceProductWorkflow({ product, save, saving, initia
       <button type="button" onClick={back} disabled={saving} className="inline-flex items-center gap-1 text-sm font-bold text-[#367c35] disabled:opacity-50"><ChevronLeft size={17} /> Products</button>
       <h1 className="break-words text-2xl font-extrabold tracking-tight text-[#10182b] sm:text-3xl">{initial ? 'New product' : product.title}</h1>
       {!initial && <p className="text-sm text-[#64748b]"><span className="capitalize">{product.status?.replaceAll('_', ' ') || 'draft'}</span> · {product.styleName}</p>}
+      {source?.projectId && source?.revisionId && <Link to={studioVersionPath(source)}
+        className="inline-flex items-center gap-1 text-sm font-semibold text-[#367c35]">Open source version in Design Studio <ArrowRight size={14} /></Link>}
     </header>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
       <div className="min-w-0 space-y-3">
