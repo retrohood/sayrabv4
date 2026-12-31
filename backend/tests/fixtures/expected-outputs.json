@@ -1,0 +1,57 @@
+{
+  "complete": {
+    "status": "completed",
+    "shipping_unit_usd": 10,
+    "manufacturer_margin_percent": 30
+  },
+  "incomplete": {
+    "status": "needs_input",
+    "missing_fields": [
+      {
+        "field": "quantity",
+        "question": "How many garments would you like to order?"
+      },
+      {
+        "field": "material",
+        "question": "Which fabric should we use?",
+        "choices": [
+          "cotton_poly_pique",
+          "pique",
+          "fleece",
+          "single_jersey",
+          "jersey",
+          "double_knit",
+          "cotton",
+          "polyester",
+          "french_terry"
+        ]
+      },
+      {
+        "field": "gsm",
+        "question": "What fabric weight in GSM is required?"
+      },
+      {
+        "field": "sizes",
+        "question": "Which sizes are included in the order?"
+      },
+      {
+        "field": "decorations",
+        "question": "Please confirm every logo or decoration, its placement, technique and dimensions in inches. If none, confirm an empty list.",
+        "choices": [
+          "flat_embroidery",
+          "chenille_embroidery",
+          "applique_embroidery",
+          "patch",
+          "screen_printing",
+          "dtf",
+          "dtg",
+          "rhinestone"
+        ]
+      },
+      {
+        "field": "destination_country",
+        "question": "Which country should the order be shipped to?"
+      }
+    ]
+  }
+}
