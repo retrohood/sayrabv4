@@ -1450,10 +1450,10 @@ export default function InstantQuotation({ inDashboard = false }) {
                         <div className="p-3 rounded-xl bg-white border border-[#e5e9e3]">
                           <span className="text-[10px] text-[#64748b] uppercase font-bold block">6. Courier Logistics</span>
                           <span className="text-base font-bold font-mono text-[#10182b] mt-1 block">
-                            ${quotationA?.breakdownUsd?.shipping || 4.65} / unit
+                            ${quotationA?.breakdownUsd?.shipping ?? '—'} / unit
                           </span>
                           <span className="text-[10px] text-[#64748b]">
-                            Direct courier to {shippingAddress.city || 'Destination'}
+                            {quotationA?.costing?.shippingWeightKg != null ? `${quotationA.costing.shippingWeightKg} kg × ${quotationA.costing.shippingRatePerKgUsd}/kg (estimated)` : 'Courier estimate'}
                           </span>
                         </div>
                       </div>
