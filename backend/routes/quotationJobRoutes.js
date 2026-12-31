@@ -1,0 +1,99 @@
+import express from 'express';
+import multer from 'multer';
+import { timingSafeEqual } from 'node:crypto';
+import { JOB_LIMITS, validateAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
+import { quotationJobStore } from '../services/quotationJobQueue.js';
+
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:JOB_LIMITS.bytes,files:1,fields:1,fieldSize:32768,parts:3}}).single('file');
+const jobId=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+function equal(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const A=Buffer.from(a),B=Buffer.from(b);return A.length===B.length&&timingSafeEqual(A,B);}
+function apiKey(){return process.env.QUOTATION_API_KEY||'';}
+function baseUrl(){
+  try{
+    const url=new URL(process.env.QUOTATION_PUBLIC_BASE_URL||'');
+    if(url.username||url.password||url.search||url.hash||url.pathname!=='/'||!(url.protocol==='https:'||(process.env.NODE_ENV!=='production'&&url.protocol==='http:')))return null;
+    return url.origin;
+  }catch{return null;}
+}
+const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+export function createQuotationJobRouter(store=quotationJobStore){
+  const router=express.Router();
+  const windows=new Map();
+  function rateLimit(kind,max,req,res,next){
+    const now=Date.now();let item=windows.get(kind);
+    if(!item||now>=item.end){item={count:0,end:now+60000};windows.set(kind,item);}
+    if(++item.count>max){res.set('Retry-After',String(Math.max(1,Math.ceil((item.end-now)/1000))));return res.status(429).json({message:'Rate limit exceeded.'});}
+    next();
+  }
+  function authorize(req,res,next){
+    if(apiKey().length<32 || !baseUrl())return res.status(503).json({message:'Quotation API is not configured.'});
+    const bearer=req.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+    if(!equal(bearer||req.get('X-API-Key'),apiKey()))return res.status(401).json({message:'Invalid quotation API key.'});
+    res.set('Cache-Control','no-store');next();
+  }
+  function publicStatus(job){
+    const result={job_id:job._id,status:job.status};
+    if(job.status==='needs_input'){result.missing_fields=(job.missingFields||[]).map(f=>f.field);result.questions=job.missingFields||[];}
+    if(job.status==='failed')result.error=job.error;
+    if(job.status==='completed'){
+      const exp=Math.min(Math.floor(Date.now()/1000)+JOB_LIMITS.downloadSeconds,Math.floor(new Date(job.expiresAt).getTime()/1000));
+      const sig=signDownload(job._id,exp,apiKey());
+      Object.assign(result,{quotation_reference:job._id,filename:job.filename,
+        pdf_download_url:baseUrl()+'/v1/quotations/'+job._id+'/pdf?expires='+exp+'&signature='+sig,
+        pdf_download_expires_at:new Date(exp*1000).toISOString(),
+        currency:'USD',quote:job.quote?.requestedOrder,assumptions:job.assumptions});
+    }
+    return result;
+  }
+  // Signed links deliberately need no login or API key; they expire after at most 15 minutes.
+  router.get('/:jobId/pdf',asyncRoute(async(req,res)=>{
+    if(apiKey().length<32||!baseUrl())return res.status(503).json({message:'Quotation API is not configured.'});
+    const id=req.params.jobId;
+    if(!jobId(id)||!validDownload(id,req.query.expires,req.query.signature,apiKey()))return res.status(403).json({message:'Invalid or expired PDF link.'});
+    const job=await store.getPdf(id);
+    if(!job?.pdf)return res.status(404).json({message:'Quotation PDF unavailable.'});
+    res.set({'Cache-Control':'private, no-store','Content-Type':'application/pdf','Content-Disposition':'attachment; filename="sayrab-quotation-'+id+'.pdf"','Referrer-Policy':'no-referrer'});
+    res.send(Buffer.from(job.pdf));
+  }));
+  router.use(authorize);
+  router.post('/',(req,res,next)=>rateLimit('submit',10,req,res,next),
+    (req,res,next)=>{
+      if(!process.env.GEMINI_API_KEY)return res.status(503).json({message:'Gemini API is not configured.'});
+      if(!req.is('multipart/form-data'))return res.status(415).json({message:'Use multipart/form-data with one file.'});
+      const key=req.get('Idempotency-Key');
+      if(typeof key!=='string'||!/^[A-Za-z0-9_.:-]{1,128}$/.test(key))return res.status(400).json({message:'Supply a unique Idempotency-Key (1-128 safe characters).'});
+      upload(req,res,next);
+    },
+    asyncRoute(async(req,res)=>{
+      const mime=await validateAttachment(req.file);
+      if(Object.keys(req.body||{}).some(k=>k!=='answers'))return res.status(400).json({message:'Only the optional answers form field is supported.'});
+      let parsed={};
+      if(req.body?.answers){try{parsed=JSON.parse(req.body.answers);}catch{return res.status(400).json({message:'answers must be valid JSON.'});}}
+      const answers=validateAnswers(parsed);
+      const hash=requestFingerprint(req.file.buffer,mime,answers);
+      const job=await store.submit({key:req.get('Idempotency-Key'),hash,bytes:req.file.buffer,mime,answers});
+      res.status(202).json({job_id:job._id,status:job.status});
+    }));
+  router.get('/:jobId',(req,res,next)=>rateLimit('poll',120,req,res,next),asyncRoute(async(req,res)=>{
+    if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});
+    const job=await store.get(req.params.jobId);
+    if(!job)return res.status(404).json({message:'Quotation job not found or expired.'});
+    res.json(publicStatus(job));
+  }));
+  router.post('/:jobId/answers',(req,res,next)=>rateLimit('answers',20,req,res,next),asyncRoute(async(req,res)=>{
+    if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});
+    const answers=validateAnswers(req.body?.answers);
+    if(!Object.keys(answers).length)return res.status(400).json({message:'Supply at least one structured answer.'});
+    const job=await store.answer(req.params.jobId,answers);
+    if(!job)return res.status(404).json({message:'Quotation job not found or expired.'});
+    res.status(202).json({job_id:job._id,status:job.status});
+  }));
+  router.use((error,req,res,next)=>{
+    if(error instanceof multer.MulterError)return res.status(error.code==='LIMIT_FILE_SIZE'?413:400).json({message:'Upload one file (max 5 MiB) and optional answers JSON.'});
+    const status=error.status||500;
+    if(status===500)console.error('Quotation API error:',error.message);
+    res.status(status).json({message:status===500?'Quotation API failed.':error.message});
+  });
+  return router;
+}
+export default createQuotationJobRouter();
