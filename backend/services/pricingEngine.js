@@ -113,12 +113,42 @@ export const PATTERN_RATE_PER_SIZE = 1200;
 export const PATCH_FIXED_ATTACHMENT = 200;
 export const PATCH_UNIT_RATE = 150;
 
-// 11. SHIPPING LOGISTICS RATES (PKR)
-export const SHIPPING_RATES = {
-  sample_q1: 2000,        // Single courier sample dispatch
-  small_sample_per_unit: 1400, // Q=2-3 small lot courier
-  bulk_per_unit: 500,     // Q>=4 export freight per unit
+// Standard estimated courier tariff. Actual destination-specific quotes may differ.
+export const SHIPPING_RATE_PER_KG_USD = 10;
+export const SHIPPING_RATES = { perKgUsd: SHIPPING_RATE_PER_KG_USD };
+
+// Reference packed garment weights at the indicated GSM. These are estimates,
+// not measured parcel weights; use an explicitly supplied packed weight when known.
+const PACKED_WEIGHT_REFERENCES = {
+  tshirt: [0.30, 180], tee: [0.30, 180],
+  polo: [0.45, 220], rugby_polo: [0.55, 300],
+  hoodie: [0.90, 320], crewneck: [0.75, 320],
+  zipup: [1.00, 320], reversible_zipup: [1.20, 320],
+  sweater: [1.20, 320], jacket: [1.10, 320],
+  default: [0.65, 300],
 };
+
+export function estimateShipping(spec = {}) {
+  const fabric = spec.fabric || spec.fabrics?.[0] || {};
+  const type = String(spec.garment_type || spec.garmentType || spec.garment?.type || 'default').toLowerCase();
+  const style = String(spec.styleName || spec.garment?.style || '').toLowerCase();
+  const description = type + ' ' + style;
+  const key = /reversible.*zip|zip.*reversible/.test(description) ? 'reversible_zipup'
+    : /zip[\s_-]*up|zip[\s_-]*front|full[\s_-]*zip|zipper[\s_-]*hoodie/.test(description) ? 'zipup'
+    : type.replace(/[\s-]/g, '_');
+  const [referenceWeight, referenceGsm] = PACKED_WEIGHT_REFERENCES[key] || PACKED_WEIGHT_REFERENCES.default;
+  const gsm = Number(fabric.gsm);
+  const explicit = Number(spec.packedWeightKg ?? spec.garment?.packedWeightKg);
+  const weightKg = Number.isFinite(explicit) && explicit > 0
+    ? explicit
+    : Math.max(0.01, +(referenceWeight * (Number.isFinite(gsm) && gsm > 0 ? gsm / referenceGsm : 1)).toFixed(2));
+  return {
+    weightKg,
+    ratePerKgUsd: SHIPPING_RATE_PER_KG_USD,
+    unitUsd: +(weightKg * SHIPPING_RATE_PER_KG_USD).toFixed(2),
+    estimated: !(Number.isFinite(explicit) && explicit > 0),
+  };
+}
 
 /**
  * Helper: Find matching quantity multiplier from table
@@ -381,15 +411,10 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
   // -------------------------------------------------------------
   // 8. SHIPPING / LOGISTICS
   // -------------------------------------------------------------
-  let totalShippingPkr = 0;
-  if (qty === 1) {
-    totalShippingPkr = SHIPPING_RATES.sample_q1;
-  } else if (qty <= 3) {
-    totalShippingPkr = SHIPPING_RATES.small_sample_per_unit * qty;
-  } else {
-    totalShippingPkr = SHIPPING_RATES.bulk_per_unit * qty;
-  }
-  const shippingPerUnitPkr = Math.round(totalShippingPkr / qty);
+  const shippingEstimate = estimateShipping(spec);
+  const shippingPerUnitPkr = Math.round(shippingEstimate.unitUsd * fxRate);
+  const totalShippingPkr = shippingPerUnitPkr * qty;
+  assumptions.push(`Courier estimate: ${shippingEstimate.weightKg} kg per packed garment × ${shippingEstimate.ratePerKgUsd}/kg. Actual carrier and destination charges may vary.`);
 
   // -------------------------------------------------------------
   // 9. TOTAL LANDED COST
@@ -400,14 +425,16 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
   // -------------------------------------------------------------
   // 10. MARGIN & CUSTOMER SELLING PRICE
   // -------------------------------------------------------------
-  // Gross Margin Formula: Price = Landed / (1 - Margin%)
+  // Manufacturer margin applies to production only; shipping passes through.
   const marginDecimal = Math.max(0.1, Math.min(0.8, marginPct / 100));
-  const sellingUnitPricePkr = Math.round(landedCostPerUnitPkr / (1 - marginDecimal));
+  const fobUnitPricePkr = Math.round(factoryCostPerUnitPkr / (1 - marginDecimal));
+  const sellingUnitPricePkr = fobUnitPricePkr + shippingPerUnitPkr;
   const totalSellingPricePkr = sellingUnitPricePkr * qty;
 
   // USD Conversion
   const landedUnitUsd = +(landedCostPerUnitPkr / fxRate).toFixed(2);
   const factoryUnitUsd = +(factoryCostPerUnitPkr / fxRate).toFixed(2);
+  const fobUnitUsd = +(fobUnitPricePkr / fxRate).toFixed(2);
   const shippingUnitUsd = +(shippingPerUnitPkr / fxRate).toFixed(2);
   const unitPriceUsd = +(sellingUnitPricePkr / fxRate).toFixed(2);
   const totalPriceUsd = +(unitPriceUsd * qty).toFixed(2);
@@ -419,7 +446,8 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
     pattern: +((patternUnitCostPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
     embroidery: +((embroideryUnitPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
     trims: +((trimsUnitPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
-    shipping: +(shippingUnitUsd).toFixed(2),
+    distressing: +((distressingUnitPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
+    shipping: shippingUnitUsd,
     landedUnitUsd,
     unitPriceUsd,
     totalPriceUsd,
@@ -438,6 +466,10 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
       shippingPkr: totalShippingPkr,
       landedCostPkr: totalLandedCostPkr,
       factoryUnitUsd,
+      fobUnitUsd,
+      shippingWeightKg: shippingEstimate.weightKg,
+      shippingRatePerKgUsd: shippingEstimate.ratePerKgUsd,
+      shippingWeightEstimated: shippingEstimate.estimated,
       shippingUnitUsd,
       landedUnitUsd,
       marginPercent: marginPct,

@@ -162,6 +162,7 @@ export const calculateDualQuotation = async (req, res) => {
         type: techPackInfo?.garmentType || 'polo',
         style: techPackInfo?.styleName || 'Custom Rugby Polo',
         quantity: Number(quantity || techPackInfo?.totalUnits || 1),
+        packedWeightKg: techPackInfo?.packedWeightKg,
         size_reference: techPackInfo?.selectedSize || 'XL',
       },
       garment_type: techPackInfo?.garmentType || 'polo',
@@ -199,7 +200,7 @@ export const calculateDualQuotation = async (req, res) => {
       totals: {
         landedUnitUsd: deterministicQuote.requestedOrder.unitPriceUsd,
         totalLandedUsd: deterministicQuote.requestedOrder.totalPriceUsd,
-        fobUnitUsd: deterministicQuote.requestedOrder.costing.factoryUnitUsd,
+        fobUnitUsd: deterministicQuote.requestedOrder.costing.fobUnitUsd,
         shippingUnitUsd: deterministicQuote.requestedOrder.costing.shippingUnitUsd,
       },
       sample: deterministicQuote.sample,
@@ -257,7 +258,7 @@ export const calculateDualQuotation = async (req, res) => {
         ratePerKg: '$10.00 / kg standard',
       },
       marginPct: {
-        quotationA_engine: '30% Gross Margin',
+        quotationA_engine: `${quotationA.costing.marginPercent}% Gross Margin`,
         quotationB_gemini: '30% Gross Margin',
       },
       breakdownComparison: [
