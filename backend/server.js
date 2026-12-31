@@ -30,6 +30,8 @@ import manufacturingRoutes from './routes/manufacturingRoutes.js';
 import manufacturerRoutes from './routes/manufacturerRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import quotationRoutes from './routes/quotationRoutes.js';
+import quotationJobRoutes from './routes/quotationJobRoutes.js';
+import { startQuotationWorker, stopQuotationWorker } from './services/quotationJobQueue.js';
 import techpackRoutes from './routes/techpackRoutes.js';
 import mockupStudioRoutes from './routes/mockupStudioRoutes.js';
 import catalogMediaRoutes from './routes/catalogMediaRoutes.js';
@@ -62,7 +64,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-API-Key'],
 };
 
 app.use(cors(corsOptions));
@@ -109,6 +111,7 @@ app.use('/api/payouts', payoutRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/manufacturing', manufacturingRoutes);
 app.use('/api/quotations', quotationRoutes);
+app.use('/v1/quotations', quotationJobRoutes);
 app.use('/api/techpacks', techpackRoutes);
 app.use('/api/mockup-studio', mockupStudioRoutes);
 app.use('/api/catalog-media', catalogMediaRoutes);
@@ -134,6 +137,7 @@ const start = async () => {
     console.warn('Starting in demo mode. Auth data will not be saved until MongoDB is connected.');
   }
 
+  startQuotationWorker();
   const listenWithRetry = (attempts = 5) => {
     const server = app.listen(PORT, () => {
       const mode = databaseConnected ? 'MongoDB connected' : 'demo mode';
@@ -152,6 +156,7 @@ const start = async () => {
     });
 
     const shutdown = () => {
+      stopQuotationWorker();
       server.close(() => process.exit(0));
     };
     process.once('SIGINT', shutdown);
