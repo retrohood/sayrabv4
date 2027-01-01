@@ -74,8 +74,13 @@ export async function runQuotationWorkerOnce({processJob=processQuotationJob}={}
     const result=await processJob(job);
     await QuotationJob.updateOne(owned,{$set:result,$unset:{leaseToken:1,leaseUntil:1,error:1}});
   } catch(error) {
-    // Only retry an interrupted worker via lease recovery; explicit analysis errors
-    // are visible to Callmaker. Never substitute fabricated garment details.
+    // One background retry covers a transient Gemini outage without asking for the file again.
+    if (error?.status === 502 && job.attempts < 2) {
+      console.warn('Quotation analysis retry scheduled');
+      await QuotationJob.updateOne(owned,{$set:{status:'queued'},$unset:{leaseToken:1,leaseUntil:1,error:1}});
+      return true;
+    }
+    console.warn('Quotation job failed', error?.status === 502 ? 'analysis_failed' : 'processing_failed');
     const msg=error?.status===502?'Gemini analysis unavailable. Verify the service and submit a new job.':'Quotation processing failed. Contact Sayrab support.';
     await QuotationJob.updateOne(owned,{$set:{status:'failed',error:{code:error?.status===502?'analysis_failed':'processing_failed',message:msg}},$unset:{leaseToken:1,leaseUntil:1}});
   }

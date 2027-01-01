@@ -30,7 +30,7 @@ const parseJsonResponse = (text) => {
 
 const getTextFromGeminiResponse = (payload) => {
   const parts = payload?.candidates?.[0]?.content?.parts || [];
-  return parts.map((part) => part.text || '').join('\n').trim();
+  return parts.filter((part) => !part.thought).map((part) => part.text || '').join('\n').trim();
 };
 
 const callGeminiDirect = async ({ prompt, fileData, mimeType, temperature = 0.1, signal }) => {
@@ -53,11 +53,16 @@ const callGeminiDirect = async ({ prompt, fileData, mimeType, temperature = 0.1,
   }
 
   let lastError = null;
+  // Each model gets a fresh timeout within the caller's overall deadline.
+  const attemptBudget = signal ? Math.min(40000, Math.floor(85000 / candidateModels.length)) : 40000;
   for (const model of candidateModels) {
+    if (signal?.aborted) break;
+    const attempt = AbortSignal.timeout(attemptBudget);
+    const attemptSignal = signal ? AbortSignal.any([signal, attempt]) : attempt;
     try {
       const response = await fetch(`${GEMINI_ENDPOINT}/${model}:generateContent`, {
         method: 'POST',
-        signal,
+        signal: attemptSignal,
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey,
@@ -73,8 +78,9 @@ const callGeminiDirect = async ({ prompt, fileData, mimeType, temperature = 0.1,
 
       const payload = await response.json();
       if (!response.ok) {
-        const message = payload?.error?.message || `Model ${model} returned status ${response.status}`;
-        lastError = new Error(message);
+        lastError = Object.assign(new Error('Gemini HTTP ' + response.status), {status:response.status});
+        console.warn('Gemini attempt rejected', model, response.status);
+        if ([401, 403].includes(response.status)) break;
         continue;
       }
 
@@ -82,6 +88,7 @@ const callGeminiDirect = async ({ prompt, fileData, mimeType, temperature = 0.1,
       return parseJsonResponse(textResponse);
     } catch (err) {
       lastError = err;
+      console.warn('Gemini attempt failed', model, attemptSignal.aborted ? 'timeout' : 'network-or-response');
     }
   }
 
