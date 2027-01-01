@@ -30,6 +30,8 @@ import { formatDate, formatCurrency } from '../../../utils/format';
 import QuotationChatModal from '../../../components/QuotationChatModal';
 
 export default function ManufacturersView({
+  linkedQuotationId,
+  clearLinkedQuotation,
   subFilter,
   setSubFilter,
   manufacturers = [],
@@ -61,6 +63,7 @@ export default function ManufacturersView({
   const [reviewLink, setReviewLink] = useState(null);
   const [updatingQuote, setUpdatingQuote] = useState(false);
   const [adminChatQuotation, setAdminChatQuotation] = useState(null);
+  const [linkedQuoteError, setLinkedQuoteError] = useState('');
 
   const fetchAdminQuotations = async () => {
     try {
@@ -77,6 +80,19 @@ export default function ManufacturersView({
   useEffect(() => {
     fetchAdminQuotations();
   }, []);
+
+  useEffect(() => {
+    if(!linkedQuotationId) return;
+    const controller=new AbortController();
+    api.get(`/quotations/${encodeURIComponent(linkedQuotationId)}`,{signal:controller.signal})
+      .then(({data})=>{setSelectedQuoteDetail(data);setLinkedQuoteError('');})
+      .catch(()=>{if(!controller.signal.aborted)setLinkedQuoteError('Could not open the linked quotation.');});
+    return ()=>controller.abort();
+  }, [linkedQuotationId]);
+  const closeQuotationDetail=()=>{
+    setSelectedQuoteDetail(null);
+    clearLinkedQuotation?.(null);
+  };
 
   const showManufacturerLink = async (quotationId) => {
     setReviewLink({quotationId,message:'Loading manufacturer link…'});
@@ -220,6 +236,12 @@ export default function ManufacturersView({
     }
   };
 
+  if(linkedQuoteError && linkedQuotationId) return (
+    <div role="alert" className="rounded-xl border border-red-200 p-4 text-red-800">
+      {linkedQuoteError}
+      <button type="button" onClick={closeQuotationDetail} className="ml-4 underline">View all quotations</button>
+    </div>
+  );
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Sub Navigation Tabs */}
@@ -1220,7 +1242,7 @@ export default function ManufacturersView({
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedQuoteDetail(null)}
+                onClick={closeQuotationDetail}
                 className="p-1 rounded-lg text-[#64748b] hover:text-[#10182b] hover:bg-[#f7f9f5] transition-colors"
               >
                 <X className="w-4 h-4" />
@@ -1365,7 +1387,7 @@ export default function ManufacturersView({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedQuoteDetail(null)}
+                  onClick={closeQuotationDetail}
                   className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#f7f9f5] border border-[#e5e9e3] hover:bg-[#e5e9e3] text-[#10182b] transition-colors"
                 >
                   Close

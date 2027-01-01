@@ -1,6 +1,7 @@
 import express from 'express';
 import { protect, authorize } from '../middleware/auth.js';
 import { USER_ROLES } from '../constants/index.js';
+import { callmakerAdminRouter } from './callmakerInboxRoutes.js';
 import {
   getAdminOverview,
   listOrganizations,
@@ -35,6 +36,7 @@ const router = express.Router();
 
 // All admin routes are protected and require ADMIN role
 router.use(protect, authorize(USER_ROLES.ADMIN));
+router.use('/callmaker-inbox', callmakerAdminRouter);
 
 // Platform KPIs & Overview
 router.get('/overview', getAdminOverview);

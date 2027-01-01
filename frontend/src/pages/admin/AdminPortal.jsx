@@ -10,6 +10,7 @@ import UsersView from './views/UsersView';
 import CampaignsView from './views/CampaignsView';
 import PayoutsView from './views/PayoutsView';
 import ManufacturersView from './views/ManufacturersView';
+import CallmakerInbox from './views/CallmakerInbox';
 import OrdersView from './views/OrdersView';
 import TransactionsView from './views/TransactionsView';
 import ReportsView from './views/ReportsView';
@@ -26,6 +27,7 @@ export default function AdminPortal() {
   const [subFilter, setSubFilter] = useState('all');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [inboxQuotationId, setInboxQuotationId] = useState(null);
 
   // Data Store
   const [loading, setLoading] = useState(true);
@@ -346,6 +348,8 @@ export default function AdminPortal() {
 
               {activeTab === 'manufacturers' && (
                 <ManufacturersView
+                  linkedQuotationId={inboxQuotationId}
+                  clearLinkedQuotation={setInboxQuotationId}
                   subFilter={subFilter}
                   setSubFilter={setSubFilter}
                   manufacturers={manufacturers}
@@ -355,6 +359,14 @@ export default function AdminPortal() {
                   onUpdateOrderStatus={handleUpdateOrderStatus}
                   onCreateManufacturer={handleCreateManufacturer}
                 />
+              )}
+
+              {activeTab === 'callmaker-inbox' && (
+                <CallmakerInbox onOpenQuote={id => {
+                  setInboxQuotationId(id);
+                  setSubFilter('quotations');
+                  setActiveTab('manufacturers');
+                }} />
               )}
 
               {activeTab === 'reports' && <ReportsView reports={reports} />}

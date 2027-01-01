@@ -54,6 +54,8 @@ export default function AdminHeader({
           : 'Manufacturing Partners & Capacity';
       case 'reports':
         return 'Financial & Operational Reports';
+      case 'callmaker-inbox':
+        return 'Callmaker Inbox';
       case 'notifications':
         return 'System Notifications & Audit Log';
       case 'settings':

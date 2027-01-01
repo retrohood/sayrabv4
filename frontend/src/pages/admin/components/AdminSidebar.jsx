@@ -22,6 +22,7 @@ import {
   Layers,
   X,
   Sparkles,
+  MessagesSquare,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -266,6 +267,14 @@ export default function AdminSidebar({
                 </div>
               )}
             </div>
+
+            <button type="button" onClick={() => handleNav('callmaker-inbox', 'all')}
+              className={navItemClass('callmaker-inbox', 'all') + ' w-full text-left'}>
+              <span className="flex items-center gap-3">
+                <MessagesSquare size={17} />
+                Callmaker Inbox
+              </span>
+            </button>
 
             {/* 9. Reports */}
             <div onClick={() => handleNav('reports', 'all')} className={navItemClass('reports', 'all')}>
