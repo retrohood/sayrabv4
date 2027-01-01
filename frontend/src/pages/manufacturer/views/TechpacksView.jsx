@@ -157,7 +157,9 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
                     {/* Attached Tech Pack & Specs Summary */}
                     <div className="grid grid-cols-3 gap-3">
                       <div className="col-span-1 rounded-2xl overflow-hidden border border-[#e5e9e3] bg-[#f7f9f5] flex items-center justify-center min-h-[90px] relative group">
-                        {q.techPackImage ? (
+                        {q.techPackImage?.startsWith('data:application/pdf;base64,') ? (
+                          <FileText className="w-6 h-6 mx-auto text-slate-500" aria-label="PDF tech pack" />
+                        ) : q.techPackImage ? (
                           <img
                             src={q.techPackImage}
                             alt="Attached Tech Pack"
@@ -185,7 +187,9 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
                         </div>
                         <div className="text-[#172033] truncate">
                           <span className="text-[#64748b] font-semibold">Ship To: </span>
-                          <span className="text-[#172033]">{q.shippingAddress?.city || 'Lahore'}, {q.shippingAddress?.country || 'Pakistan'}</span>
+                          <span className="text-[#172033]">{q.source === 'whatsapp'
+                            ? q.shippingAddress?.country || 'To be confirmed'
+                            : `${q.shippingAddress?.city || 'Lahore'}, ${q.shippingAddress?.country || 'Pakistan'}`}</span>
                         </div>
                       </div>
                     </div>
@@ -471,7 +475,11 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
               {/* Attached Tech Pack Image */}
               <div className="bg-[#f7f9f5] p-4 rounded-2xl border border-[#e5e9e3] text-center">
                 <span className="text-[10px] text-[#64748b] uppercase font-bold block mb-2">Attached Tech Pack Drawing</span>
-                {selectedQuote.techPackImage ? (
+                {selectedQuote.techPackImage?.startsWith('data:application/pdf;base64,') ? (
+                  <a href={selectedQuote.techPackImage} download="tech-pack.pdf" className="font-semibold text-[#367c35]">
+                    Download original tech pack PDF
+                  </a>
+                ) : selectedQuote.techPackImage ? (
                   <CatalogImage
                     src={selectedQuote.techPackImage}
                     alt="Attached Tech Pack"
@@ -494,7 +502,8 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
                   <span className="text-[10px] text-[#64748b] uppercase font-bold block">Fabric Specifications</span>
                   <p className="font-bold text-[#172033] mt-1">{selectedQuote.designSpec?.fabrics?.[0]?.name || 'Double Knit Fabric'}</p>
                   <p className="text-[#64748b] mt-0.5">
-                    {selectedQuote.designSpec?.fabrics?.[0]?.gsm || 300} GSM • {selectedQuote.designSpec?.fabrics?.[0]?.composition || '80% cotton / 20% polyester'}
+                    {selectedQuote.designSpec?.fabrics?.[0]?.gsm || 300} GSM
+                    {selectedQuote.source !== 'whatsapp' && ` • ${selectedQuote.designSpec?.fabrics?.[0]?.composition || '80% cotton / 20% polyester'}`}
                   </p>
                 </div>
 
@@ -506,8 +515,10 @@ export default function TechpacksView({ techpacks = [], onRefresh }) {
 
                 <div className="p-3 bg-[#f7f9f5] rounded-2xl border border-[#e5e9e3]">
                   <span className="text-[10px] text-[#64748b] uppercase font-bold block">Shipping Destination</span>
-                  <p className="font-bold text-[#172033] mt-1">{selectedQuote.shippingAddress?.city || 'Lahore'}, {selectedQuote.shippingAddress?.country || 'Pakistan'}</p>
-                  <p className="text-[#64748b] mt-0.5 truncate">{selectedQuote.shippingAddress?.street || 'Local delivery'}</p>
+                  <p className="font-bold text-[#172033] mt-1">{selectedQuote.source === 'whatsapp'
+                    ? selectedQuote.shippingAddress?.country || 'To be confirmed'
+                    : `${selectedQuote.shippingAddress?.city || 'Lahore'}, ${selectedQuote.shippingAddress?.country || 'Pakistan'}`}</p>
+                  {selectedQuote.source !== 'whatsapp' && <p className="text-[#64748b] mt-0.5 truncate">{selectedQuote.shippingAddress?.street || 'Local delivery'}</p>}
                 </div>
               </div>
 

@@ -4,7 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import express from 'express';
 import { createQuotationJobRouter } from '../routes/quotationJobRoutes.js';
-import { JOB_LIMITS, validateAttachment, validateAnswers, evaluateReadiness, processQuotationJob, signDownload, validDownload } from '../services/quotationJobService.js';
+import { JOB_LIMITS, calculateJobQuote, quotationReview, validateAttachment, validateAnswers, evaluateReadiness, processQuotationJob, signDownload, validDownload } from '../services/quotationJobService.js';
+import { calculateSingleQuote } from '../services/pricingEngine.js';
 
 const fixtureAnalysis = {
   techPackInfo:{styleName:'Demo zip-up',garmentType:'zipup',totalUnits:50,fabric:{name:'cotton',gsm:320},sizes:['S','M','L'],
@@ -33,6 +34,27 @@ assert.equal(complete.status,'completed');
 assert.equal(complete.quote.requestedOrder.costing.shippingUnitUsd,10);
 assert.equal(complete.quote.requestedOrder.costing.marginPercent,30);
 assert.ok((await PDFDocument.load(complete.pdf)).getPageCount()>=1);
+const satinAnalysis = {
+  techPackInfo:{styleName:'Satin bomber',garmentType:'jacket',fabric_appearance:{recommendation:'satin',recommended_gsm:350}},
+  decorations:[{name:'Crest',placement:'left_chest',technique:'screen_printing',width_in:3,height_in:4,color_count:5}],
+};
+assert.deepEqual(quotationReview(satinAnalysis).missing.map(item=>item.field),['quantity']);
+const satin = quotationReview(satinAnalysis,{quantity:16}).proposal;
+assert.equal(satin.material,'satin');
+assert.equal(satin.sizes.length,7);
+assert.equal(satin.decorations[0].color_count,5);
+const priceAt = gsm => calculateJobQuote({...satin,gsm},satinAnalysis,{whatsapp:true}).quotation.requestedOrder;
+assert.equal(priceAt(374).costing.shippingUnitUsd,priceAt(350).costing.shippingUnitUsd);
+assert.equal(priceAt(375).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,1);
+assert.equal(priceAt(400).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,2);
+const fabricBaseAt = gsm => calculateSingleQuote({garment_type:'jacket',fabric:{name:'satin',gsm,consumption_kg:1}},
+  16,{quotationGsmPricing:true}).debugLines.find(line=>line.component==='Fabric').unitCostPkr;
+assert.equal(fabricBaseAt(375),1498);
+assert.equal(fabricBaseAt(400),1596);
+const satinJob=await processQuotationJob({_id:randomUUID(),answers:{quantity:16,gsm:400},reviewRequested:true,reviewConfirmed:true,analysis:satinAnalysis});
+assert.equal(satinJob.status,'completed');
+assert.equal(satinJob.facts.gsm,400);
+assert.ok(satinJob.assumptions.every(note=>!/gross margin/i.test(note)));
 const sigExpiry=Math.floor(Date.now()/1000)+10;
 assert.ok(validDownload('job',sigExpiry,signDownload('job',sigExpiry,'secret'),'secret'));
 assert.ok(!validDownload('job',1,signDownload('job',1,'secret'),'secret'));

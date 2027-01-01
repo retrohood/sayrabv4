@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const quotationSchema = new mongoose.Schema(
   {
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    source: { type: String, enum: ['whatsapp'], immutable: true },
     campaign: { type: mongoose.Schema.Types.ObjectId, ref: 'Campaign' },
     orderType: { type: String, enum: ['sample', 'bulk'], default: 'bulk' },
     quantity: { type: Number, default: 1 },

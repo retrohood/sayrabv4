@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
       default: 'local',
     },
     phone: { type: String, trim: true },
+    whatsappPhone: { type: String, unique: true, sparse: true, select: false },
     role: {
       type: String,
       enum: Object.values(USER_ROLES),

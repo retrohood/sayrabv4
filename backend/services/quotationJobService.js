@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { extractTechPackInfo, identifyLogosAndEmbellishments } from './geminiTechPackService.js';
-import { FABRIC_RATES, GARMENT_RATES, generateQuotation } from './pricingEngine.js';
+import { FABRIC_RATES, GARMENT_RATES, generateQuotation, quotationGsmSteps } from './pricingEngine.js';
 
 export const JOB_LIMITS = Object.freeze({ bytes: 5 * 1024 * 1024, pdfPages: 10, retentionDays: 7, downloadSeconds: 900, maxQuantity: 100000 });
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
@@ -166,23 +166,26 @@ export async function analyzeAttachment(job) {
   return {techPackInfo:first.techPackInfo,decorations:second.decorations,summary:second.summary,viewsComplete:second.viewsComplete};
 }
 
-export function calculateJobQuote(facts,analysis) {
+export function calculateJobQuote(facts, analysis, { whatsapp = false } = {}) {
   const type=facts.garment_type==='zipup' ? 'hoodie' : facts.garment_type;
   const style=facts.garment_type==='zipup' ? 'Zip-up' : (analysis.techPackInfo?.styleName || type);
   const spec={garment_type:type,garment:{type,style},quantity:facts.quantity,sizes:facts.sizes,
     fabric:{name:facts.material,gsm:facts.gsm},decorations:facts.decorations,
     ...(facts.packed_weight_kg ? {packedWeightKg:facts.packed_weight_kg} : {})};
-  const quotation=generateQuotation(spec,facts.quantity,{marginPct:30});
+  const quotation=generateQuotation(spec,facts.quantity,{marginPct:30, quotationGsmPricing:whatsapp});
   const estimatedRate = fabricRateEstimate(facts.material);
+  const gsmSteps = whatsapp ? quotationGsmSteps(facts.gsm) : 0;
   const assumptions=[
     ...(estimatedRate ? ['Fabric rate for '+facts.material.replace(/_/g,' ')+': estimated at PKR '+estimatedRate.rate_per_kg.toLocaleString('en-US')+'/kg using the standard factory fallback. Subject to supplier confirmation.'] : []),
     'Draft factory estimate; validity subject to manufacturer acceptance and physical sample.',
     'Taxes, import duties, customs fees and carrier surcharges are excluded; no tax rate has been assumed.',
-    'Shipping uses the standard USD 10/kg estimate; destination-specific charges may differ.',
+    'Shipping uses a USD 10/kg base estimate; destination-specific charges may differ.',
+    ...(gsmSteps ? ['Heavy-fabric courier adjustment: USD '+gsmSteps+' per garment.'] : []),
+    ...(!facts.destination_country ? ['Destination has not been specified. Courier pricing is indicative.'] : []),
     ...(!facts.packed_weight_kg ? ['Packed weight estimated from garment type and GSM.'] : []),
     'Fabric consumption is estimated from the existing rate-card garment category.',
     ...(facts.garment_type==='zipup' ? ['Standard zip-up uses the existing hoodie production rate card.'] : []),
-    'Quoted in USD at the pricing engine exchange rate of PKR 280/USD. Manufacturer gross margin 30% on production only.',
+    'Quoted in USD at the pricing engine exchange rate of PKR 280/USD.',
   ];
   return {quotation,assumptions,referenceStyle:style,productionRateCategory:type};
 }
@@ -191,9 +194,25 @@ const ascii = s => String(s??'').normalize('NFKD').replace(/[^\x20-\x7e]/g,' ').
 export async function renderQuotationPdf(job,facts,result) {
   const doc=await PDFDocument.create();
   const font=await doc.embedFont(StandardFonts.Helvetica), bold=await doc.embedFont(StandardFonts.HelveticaBold);
-  const green=rgb(.15,.35,.16), dark=rgb(.09,.14,.20), gray=rgb(.32,.37,.42);
+  const green=rgb(.15,.35,.16), dark=rgb(.06,.09,.17), gray=rgb(.32,.37,.42);
+  const amber=rgb(.52,.26,.06), paleAmber=rgb(1,.97,.87), rule=rgb(.87,.89,.93);
+  const reference='SYR-QT-'+job._id.slice(0,8).toUpperCase();
   let page,y,pageNo=0;
-  function addPage(){page=doc.addPage([595.28,841.89]);pageNo++;y=795;page.drawText('SAYRAB  |  RETROHOOD',{x:46,y,size:12,font:bold,color:green});y-=26;page.drawText('Manufacturing quotation',{x:46,y,size:22,font:bold,color:dark});y-=27;page.drawText(ascii('Reference: '+job._id+'  |  Page '+pageNo),{x:46,y,size:9,font,color:gray});y-=22;}
+  function addPage(){
+    page=doc.addPage([595.28,841.89]);pageNo++;y=795;
+    page.drawText('SAYRAB EXPORTS',{x:46,y,size:24,font:bold,color:dark});
+    page.drawText('DRAFT QUOTATION',{x:432,y:y+4,size:11,font:bold,color:amber});
+    y-=19;
+    page.drawText('Garment Manufacturing & Export Hub | Sialkot, Pakistan',{x:46,y,size:9,font:bold,color:gray});
+    page.drawText(reference,{x:432,y,size:10,font:bold,color:dark});
+    y-=15;
+    page.drawText('support@sayrab.com | www.sayrab.com',{x:46,y,size:9,font,color:gray});
+    page.drawText(new Date(job.createdAt || Date.now()).toISOString().slice(0,10),{x:432,y,size:9,font,color:gray});
+    y-=15;
+    page.drawLine({start:{x:46,y},end:{x:549,y},color:rule,thickness:1});
+    page.drawText('Page '+pageNo,{x:46,y:36,size:8,font,color:gray});
+    y-=23;
+  }
   function line(text,{size=10,isBold=false,color=dark,gap=5}={}) {
     const f=isBold?bold:font;
     let words=ascii(text).split(' '), current='';
@@ -210,82 +229,104 @@ export async function renderQuotationPdf(job,facts,result) {
     y-=gap;
   }
   addPage();
-  line('INDICATIVE ESTIMATE - amounts in USD',{isBold:true,color:green});
-  line('Garment: '+result.referenceStyle+' | '+facts.material.replace(/_/g,' ')+' | '+facts.gsm+' GSM');
-  line('Quantity: '+facts.quantity+' | Sizes: '+facts.sizes.join(', ')+' | Ship to: '+facts.destination_country);
-  line('Confirmed decorations',{size:13,isBold:true,color:green});
-  if(!facts.decorations.length)line('None.');
+  page.drawRectangle({x:46,y:y-38,width:503,height:49,color:paleAmber});
+  page.drawText('Draft quotation | USD',{x:57,y:y-4,size:11,font:bold,color:amber});
+  page.drawText('A manufacturer will review the tech pack before issuing official pricing.',{x:57,y:y-23,size:10,font,color:amber});
+  y-=61;
+  line('Style & order specifications',{size:13,isBold:true});
+  line(result.referenceStyle+' | '+facts.material.replace(/_/g,' ')+' | '+facts.gsm+' GSM');
+  line('Quantity: '+facts.quantity+(facts.destination_country ? ' | Ship to: '+facts.destination_country : ''));
+  line('Size range for costing: '+facts.sizes.join(', '));
+  let drawing;
+  const imageBytes = job.fileBytes && Buffer.from(job.fileBytes);
+  const boundedPng = job.mimeType === 'image/png' && imageBytes?.length > 24 &&
+    imageBytes.readUInt32BE(16) * imageBytes.readUInt32BE(20) <= 16000000;
+  if (imageBytes && (boundedPng || job.mimeType === 'image/jpeg')) {
+    try {
+      drawing = boundedPng ? await doc.embedPng(imageBytes) : await doc.embedJpg(imageBytes);
+    } catch { /* Omit the preview if the original cannot be embedded. */ }
+  }
+  if (drawing) {
+    const {width,height}=drawing.scaleToFit(255,134);
+    page.drawImage(drawing,{x:46,y:y-height,width,height});
+    y-=height+10;
+    line('Tech pack preview',{size:9,color:gray,gap:9});
+  }
+  line('Detected embellishments & trims',{size:13,isBold:true});
+  if(!facts.decorations.length)line('No decorations included in this estimate.');
   for(const d of facts.decorations) line(d.name+' / '+d.placement+' / '+d.technique.replace(/_/g,' ')+' / '+d.width_in+' x '+d.height_in+' in'+(d.color_count?' / '+d.color_count+' colors':''));
   const q=result.quotation.requestedOrder, costs=q.breakdownUsd, fmt=n=>'$'+Number(n).toFixed(2);
-  line('Pricing per garment',{size:13,isBold:true,color:green});
+  line('Cost breakdown per garment',{size:13,isBold:true});
   for(const [label,key] of [['Fabric','fabric'],['Construction','stitching'],['Pattern development','pattern'],['Embellishments','embroidery'],['Trims and packaging','trims'],['Distressing','distressing']]){
     if(costs[key] || key!=='distressing')line(label+': '+fmt(costs[key]||0));
   }
-  line('Production / FOB (includes 30% gross margin): '+fmt(q.costing.fobUnitUsd),{isBold:true});
-  line('Courier: '+q.costing.shippingWeightKg+' kg x $'+q.costing.shippingRatePerKgUsd+'/kg = '+fmt(q.costing.shippingUnitUsd));
+  line('Production / FOB: '+fmt(q.costing.fobUnitUsd),{isBold:true});
+  line('Estimated courier per garment: '+fmt(q.costing.shippingUnitUsd));
   line('Estimated landed price per garment: '+fmt(q.unitPriceUsd),{size:14,isBold:true,color:green});
   line('Estimated order total ('+q.quantity+' units): '+fmt(q.totalPriceUsd),{size:16,isBold:true,color:green});
   line('Taxes/duties: excluded; not calculated.',{isBold:true});
   if(result.quotation.sample && q.quantity>1) line('Sample estimate: '+fmt(result.quotation.sample.unitPriceUsd)+' including standard courier.');
-  line('Notes and assumptions',{size:13,isBold:true,color:green});
+  line('Terms & assumptions',{size:13,isBold:true});
   for(const a of result.assumptions)line('- '+a,{color:gray});
   if(facts.notes)line('Customer notes: '+facts.notes,{color:gray});
   return Buffer.from(await doc.save());
 }
 
+const garmentDefaults = {
+  jacket: ['polyester', 300], hoodie: ['fleece', 320], zipup: ['fleece', 320],
+  crewneck: ['fleece', 300], polo: ['cotton_poly_pique', 220],
+  tshirt: ['single_jersey', 180], shorts: ['french_terry', 280],
+};
+
 export function quotationReview(analysis, answers = {}) {
-  const {facts, missing} = evaluateReadiness(analysis, answers, {allowEstimatedFabric:true});
-  const observations = (Array.isArray(analysis.decorations) ? analysis.decorations : []).slice(0, 30)
-    .filter(item => item && typeof item === 'object');
-  const candidates = observations.map(normalizeDecoration);
-  const proposal = {...facts};
-  if (!own(facts, 'decorations') && candidates.length && candidates.every(Boolean)) {
-    proposal.decorations = candidates;
-  }
-  const observedFabric = analysis.techPackInfo?.fabric_appearance;
-  const recommendedFabric = normalizeMaterial(observedFabric?.recommendation);
+  const {facts} = evaluateReadiness(analysis, answers, {allowEstimatedFabric:true});
+  const info = analysis.techPackInfo || {};
+  const appearance = info.fabric_appearance || {};
+  const garment = facts.garment_type || normalizeGarment(info.garmentType) || 'polo';
+  const [defaultFabric, defaultGsm] = garmentDefaults[garment] || ['cotton', 280];
+  const recommended = normalizeMaterial(appearance.recommendation) ||
+    estimatedFabricName(appearance.recommendation);
+  const material = facts.material || recommended || defaultFabric;
+  const observations = Array.isArray(analysis.decorations) ? analysis.decorations.slice(0, 30) : [];
+  const decorations = observations.filter(item => item && typeof item === 'object').map(item => {
+    const isPrint = norm(item.technique) === 'screen_printing';
+    return normalizeDecoration({
+      ...item,
+      width_in: item.width_in ?? item.dimensions?.width_in,
+      height_in: item.height_in ?? item.dimensions?.height_in,
+      ...(isPrint && !number(item.color_count,1,20,true) ? {color_count:4} : {}),
+    });
+  }).filter(Boolean);
+  const proposal = {
+    ...facts, garment_type:garment, material,
+    gsm:facts.gsm || (number(appearance.recommended_gsm,50,1000) ? appearance.recommended_gsm : defaultGsm),
+    sizes:facts.sizes || (facts.quantity === 1 ? ['M'] : ['XS','S','M','L','XL','2XL','3XL']),
+    decorations:facts.decorations || decorations,
+  };
+  const estimate = fabricRateEstimate(material);
   return {
     proposal,
-    fabric_options: fabricKeys,
-    ...(fabricRateEstimate(proposal.material) ? {fabric_rate_estimate:fabricRateEstimate(proposal.material)} : {}),
-    ...(!own(facts, 'material') && validText(observedFabric?.looks_like, 80) ? {
-      fabric_suggestion: {appearance:observedFabric.looks_like.trim(), catalog_material:recommendedFabric}
-    } : {}),
-    missing: missing.filter(item => !own(proposal, item.field)).map(item => {
-      if (item.field !== 'decorations') return item;
-      if (!observations.length) return {...item, question:'Are there any logos or prints we should include? Say “no logos” if there are none.'};
-      const details = observations.map((item, index) => {
-        const needed = [];
-        if (!validText(item.placement)) needed.push('placement');
-        if (!validText(item.technique)) needed.push('print or embroidery technique');
-        if (!number(item.width_in, 0.1, 100) || !number(item.height_in, 0.1, 100)) needed.push('width and height in inches');
-        if (norm(item.technique) === 'screen_printing' && !number(item.color_count,1,20,true)) needed.push('number of ink colors');
-        return needed.length ? 'Logo ' + (index + 1) + ' needs ' + needed.join(', ') : null;
-      }).filter(Boolean);
-      return {...item, question: details.length ? details.join('. ') + '.' : 'Please confirm the visible logos or tell us what to change.'};
-    }),
-    decorations_need_confirmation: !own(facts, 'decorations'),
-    incomplete_views: analysis.viewsComplete !== true,
-    visible_decorations: observations.map(item => ({
-      name: validText(item.name) ? item.name.trim() : null,
-      placement: validText(item.placement) ? item.placement.trim() : null,
-      technique: validText(item.technique) ? item.technique.trim() : null,
-      width_in: number(item.width_in, 0.1, 100) ? item.width_in : null,
-      height_in: number(item.height_in, 0.1, 100) ? item.height_in : null,
-      ...(number(item.color_count, 1, 20, true) ? {color_count:item.color_count} : {})
-    }))
+    fabric_options:fabricKeys,
+    ...(!facts.material ? {fabric_suggestion:{appearance:appearance.looks_like, recommended_material:material}} : {}),
+    ...(estimate ? {fabric_rate_estimate:estimate} : {}),
+    missing: facts.quantity ? [] : [question('quantity','How many garments do you need?')],
+    incomplete_views:analysis.viewsComplete !== true,
+    decorations_need_confirmation:!own(facts,'decorations'),
+    visible_decorations:decorations,
   };
 }
 
 export async function processQuotationJob(job,{analyze=analyzeAttachment,render=renderQuotationPdf}={}) {
   const analysis=job.analysis || await analyze(job);
-  const {facts,missing}=evaluateReadiness(analysis,job.answers||{},{allowEstimatedFabric:job.reviewRequested===true});
+  const review = job.reviewRequested && quotationReview(analysis,job.answers||{});
+  const {facts,missing} = review ? {facts:review.proposal, missing:review.missing}
+    : evaluateReadiness(analysis,job.answers||{});
   if(missing.length || (job.reviewRequested && !job.reviewConfirmed)) {
     return {status:'needs_input',analysis,missingFields:missing};
   }
-  const result=calculateJobQuote(facts,analysis);
+  const result=calculateJobQuote(facts,analysis,{whatsapp:Boolean(review)});
   if (job.reviewRequested && job.reviewConfirmed) {
-    result.assumptions.push('Artwork and any estimated decoration sizes were reviewed for pricing. Final dimensions are subject to sample approval.');
+    result.assumptions.push('Only detected decorations with usable measurements are priced. Fabric, decoration dimensions and ink counts may be estimated. The manufacturer will verify these against the original tech pack.');
   }
   const pdf=await render(job,facts,result);
   return {status:'completed',analysis,missingFields:[],facts,quote:result.quotation,assumptions:result.assumptions,pdf,

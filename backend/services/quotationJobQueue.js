@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import QuotationJob from '../models/QuotationJob.js';
+import Quotation from '../models/Quotation.js';
+import User from '../models/User.js';
 import { JOB_LIMITS, processQuotationJob, quotationReview, validateAnswers } from './quotationJobService.js';
 
 const MAX_ATTEMPTS=3, LEASE_MS=5*60*1000;
@@ -9,19 +11,23 @@ export async function readyQuotationStore() {
   if(mongoose.connection.readyState!==1) throw Object.assign(new Error('Quotation database unavailable.'),{status:503});
   if(!indexes || indexConnection!==mongoose.connection.db){
     indexConnection=mongoose.connection.db;
-    indexes=QuotationJob.createIndexes().catch(error=>{indexes=null;throw error;});
+    indexes=Promise.all([QuotationJob.createIndexes(),
+      User.collection.createIndex({whatsappPhone:1},{unique:true,sparse:true}),
+    ]).catch(error=>{indexes=null;throw error;});
   }
   await indexes;
 }
 function active(id) {return {_id:id,expiresAt:{$gt:new Date()}};}
 
 export const quotationJobStore={
-  async submit({key,hash,bytes,mime,answers,reviewRequested=false}){
+  async submit({key,hash,bytes,mime,answers,reviewRequested=false,phone}){
     await readyQuotationStore();
+    const owner = phone ? await whatsappCustomer(phone) : null;
     let job;
     try {
       job=await QuotationJob.create({_id:randomUUID(),idempotencyKey:key,requestHash:hash,fileBytes:bytes,mimeType:mime,
-        answers,reviewRequested,status:'queued',expiresAt:new Date(Date.now()+JOB_LIMITS.retentionDays*86400000)});
+        answers,reviewRequested,status:'queued',expiresAt:new Date(Date.now()+JOB_LIMITS.retentionDays*86400000),
+        ...(owner ? {owner,projectId:new mongoose.Types.ObjectId()} : {})});
     } catch(error){
       if(error.code!==11000) throw error;
       job=await QuotationJob.findOne({idempotencyKey:key}).select('status requestHash expiresAt').lean();
@@ -55,7 +61,55 @@ export const quotationJobStore={
     await readyQuotationStore();
     return QuotationJob.findOne({...active(id),status:'completed'}).select('filename +pdf').exec();
   },
+  async getReviewProject(phone,id){
+    await readyQuotationStore();
+    const owner = await User.findOne({whatsappPhone:phone,status:'active'}).select('_id').lean();
+    if (!owner) return null;
+    const job = await QuotationJob.findOne({...active(id),owner:owner._id,
+      status:'completed',projectId:{$exists:true}}).select('+fileBytes').exec();
+    if (!job) return null;
+    const source = 'data:'+job.mimeType+';base64,'+Buffer.from(job.fileBytes).toString('base64');
+    await Quotation.updateOne({_id:job.projectId,owner:owner._id,status:'draft',techPackImage:''},
+      {$set:{techPackImage:source}});
+    return {owner:owner._id,projectId:job.projectId};
+  },
 };
+
+async function whatsappCustomer(phone) {
+  let user = await User.findOne({whatsappPhone:phone}).select('_id status').lean();
+  try {
+    user ??= await User.create({
+      whatsappPhone:phone,phone,name:'WhatsApp customer',fullName:'WhatsApp customer',
+      email:randomUUID()+'@whatsapp.invalid',password:randomUUID()+randomUUID(),
+    });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    user = await User.findOne({whatsappPhone:phone}).select('_id status').lean();
+  }
+  if (user?.status === 'active') return user._id;
+  throw Object.assign(new Error('WhatsApp profile is unavailable.'),{status:403});
+}
+
+async function saveProject(job,result) {
+  const facts = result.facts;
+  const style = result.analysis?.techPackInfo?.styleName || facts.garment_type;
+  const garmentType = facts.garment_type === 'zipup' ? 'hoodie' : facts.garment_type;
+  const fabric = {name:facts.material,gsm:facts.gsm};
+  const designSpec = {quantity:facts.quantity,sizes:facts.sizes,
+    garment_type:garmentType,garment:{type:garmentType,style},
+    fabric,fabrics:[fabric],decorations:facts.decorations};
+  const order = result.quote.requestedOrder;
+  const calculation = {totals:{
+    fobUnitUsd:order.costing.fobUnitUsd,shippingUnitUsd:order.costing.shippingUnitUsd,
+    landedUnitUsd:order.unitPriceUsd,finalTotal:order.totalPricePkr,
+  }};
+  await Quotation.updateOne({_id:job.projectId,owner:job.owner},{$setOnInsert:{
+    projectName:style,orderType:facts.quantity === 1 ? 'sample' : 'bulk',quantity:facts.quantity,
+    shippingAddress:facts.destination_country ? {country:facts.destination_country} : null,
+    designSpec,calculation,status:'draft',techPackImage:'',source:'whatsapp',
+    quoteContext:{channel:'whatsapp',quotationJobId:job._id},
+  }},{upsert:true});
+}
 
 export async function runQuotationWorkerOnce({processJob=processQuotationJob}={}) {
   await readyQuotationStore();
@@ -72,6 +126,7 @@ export async function runQuotationWorkerOnce({processJob=processQuotationJob}={}
   const owned={_id:job._id,status:'processing',leaseToken:token};
   try {
     const result=await processJob(job);
+    if (result.status === 'completed' && job.owner && job.projectId) await saveProject(job,result);
     await QuotationJob.updateOne(owned,{$set:result,$unset:{leaseToken:1,leaseUntil:1,error:1}});
   } catch(error) {
     // One background retry covers a transient Gemini outage without asking for the file again.

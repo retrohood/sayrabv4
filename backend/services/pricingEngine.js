@@ -116,6 +116,7 @@ export const PATCH_UNIT_RATE = 150;
 // Standard estimated courier tariff. Actual destination-specific quotes may differ.
 export const SHIPPING_RATE_PER_KG_USD = 10;
 export const SHIPPING_RATES = { perKgUsd: SHIPPING_RATE_PER_KG_USD };
+export const quotationGsmSteps = gsm => Math.max(0, Math.floor(((Number(gsm) || 0) - 350) / 25));
 
 // Reference packed garment weights at the indicated GSM. These are estimates,
 // not measured parcel weights; use an explicitly supplied packed weight when known.
@@ -128,7 +129,7 @@ const PACKED_WEIGHT_REFERENCES = {
   default: [0.65, 300],
 };
 
-export function estimateShipping(spec = {}) {
+export function estimateShipping(spec = {}, { quotationGsmPricing = false } = {}) {
   const fabric = spec.fabric || spec.fabrics?.[0] || {};
   const type = String(spec.garment_type || spec.garmentType || spec.garment?.type || 'default').toLowerCase();
   const style = String(spec.styleName || spec.garment?.style || '').toLowerCase();
@@ -138,14 +139,17 @@ export function estimateShipping(spec = {}) {
     : type.replace(/[\s-]/g, '_');
   const [referenceWeight, referenceGsm] = PACKED_WEIGHT_REFERENCES[key] || PACKED_WEIGHT_REFERENCES.default;
   const gsm = Number(fabric.gsm);
+  const weightGsm = quotationGsmPricing ? Math.min(gsm, 350) : gsm;
+  const gsmSurchargeUsd = quotationGsmPricing ? quotationGsmSteps(gsm) : 0;
   const explicit = Number(spec.packedWeightKg ?? spec.garment?.packedWeightKg);
   const weightKg = Number.isFinite(explicit) && explicit > 0
     ? explicit
-    : Math.max(0.01, +(referenceWeight * (Number.isFinite(gsm) && gsm > 0 ? gsm / referenceGsm : 1)).toFixed(2));
+    : Math.max(0.01, +(referenceWeight * (Number.isFinite(weightGsm) && weightGsm > 0 ? weightGsm / referenceGsm : 1)).toFixed(2));
   return {
     weightKg,
     ratePerKgUsd: SHIPPING_RATE_PER_KG_USD,
-    unitUsd: +(weightKg * SHIPPING_RATE_PER_KG_USD).toFixed(2),
+    unitUsd: +(weightKg * SHIPPING_RATE_PER_KG_USD + gsmSurchargeUsd).toFixed(2),
+    gsmSurchargeUsd,
     estimated: !(Number.isFinite(explicit) && explicit > 0),
   };
 }
@@ -191,7 +195,9 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
   const fabricData = spec.fabric || spec.fabrics?.[0] || {};
   const rawFabricName = fabricData.name || fabricData.type || 'cotton_poly_pique';
   const fabricKey = String(rawFabricName).toLowerCase().replace(/[\s-]/g, '_');
-  const fabricRatePerKg = FABRIC_RATES[fabricKey] || FABRIC_RATES.default;
+  const baseFabricRate = Object.hasOwn(FABRIC_RATES, fabricKey) ? FABRIC_RATES[fabricKey] : FABRIC_RATES.default;
+  const gsmSteps = options.quotationGsmPricing ? quotationGsmSteps(fabricData.gsm) : 0;
+  const fabricRatePerKg = baseFabricRate * (1 + gsmSteps * 0.07);
 
   let consumptionKg = Number(fabricData.consumption_kg || fabricData.consumptionKg);
   if (!consumptionKg) {
@@ -411,7 +417,7 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
   // -------------------------------------------------------------
   // 8. SHIPPING / LOGISTICS
   // -------------------------------------------------------------
-  const shippingEstimate = estimateShipping(spec);
+  const shippingEstimate = estimateShipping(spec, options);
   const shippingPerUnitPkr = Math.round(shippingEstimate.unitUsd * fxRate);
   const totalShippingPkr = shippingPerUnitPkr * qty;
   assumptions.push(`Courier estimate: ${shippingEstimate.weightKg} kg per packed garment × ${shippingEstimate.ratePerKgUsd}/kg. Actual carrier and destination charges may vary.`);

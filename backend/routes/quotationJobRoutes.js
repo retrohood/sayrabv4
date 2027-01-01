@@ -3,9 +3,11 @@ import multer from 'multer';
 import { timingSafeEqual } from 'node:crypto';
 import { JOB_LIMITS, quotationReview, validateAnswers, validateDraftAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
 import { quotationJobStore } from '../services/quotationJobQueue.js';
+import { submitForReview } from '../controllers/quotationController.js';
 
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:JOB_LIMITS.bytes,files:1,fields:1,fieldSize:32768,parts:3}}).single('file');
 const jobId=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const whatsappPhone=v=>typeof v==='string'&&/^\+[1-9]\d{6,14}$/.test(v);
 function equal(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const A=Buffer.from(a),B=Buffer.from(b);return A.length===B.length&&timingSafeEqual(A,B);}
 function apiKey(){return process.env.QUOTATION_API_KEY||'';}
 function baseUrl(){
@@ -46,10 +48,14 @@ export function createQuotationJobRouter(store=quotationJobStore){
     if(job.status==='completed'){
       const exp=Math.min(Math.floor(Date.now()/1000)+JOB_LIMITS.downloadSeconds,Math.floor(new Date(job.expiresAt).getTime()/1000));
       const sig=signDownload(job._id,exp,apiKey());
-      Object.assign(result,{quotation_reference:job._id,filename:job.filename,
+      const order=job.quote?.requestedOrder;
+      Object.assign(result,{quotation_reference:job._id,filename:job.filename,official_review_available:Boolean(job.projectId),
         pdf_download_url:baseUrl()+'/v1/quotations/'+job._id+'/pdf?expires='+exp+'&signature='+sig,
         pdf_download_expires_at:new Date(exp*1000).toISOString(),
-        currency:'USD',quote:job.quote?.requestedOrder,assumptions:job.assumptions});
+        currency:'USD',quote:job.owner && order
+          ? {quantity:order.quantity,unitPriceUsd:order.unitPriceUsd,totalPriceUsd:order.totalPriceUsd}
+          : order,
+        assumptions:(job.assumptions||[]).map(note=>note.replace(/ Manufacturer gross margin 30% on production only\./g,''))});
     }
     return result;
   }
@@ -77,12 +83,22 @@ export function createQuotationJobRouter(store=quotationJobStore){
       if(Object.keys(req.body||{}).some(k=>k!=='answers'))return res.status(400).json({message:'Only the optional answers form field is supported.'});
       let parsed={};
       if(req.body?.answers){try{parsed=JSON.parse(req.body.answers);}catch{return res.status(400).json({message:'answers must be valid JSON.'});}}
-      const answers=validateAnswers(parsed);
       const reviewRequested = req.get('X-Quotation-Review') === '1';
-      const hash=requestFingerprint(req.file.buffer,mime,answers) + (reviewRequested ? ':review' : '');
-      const job=await store.submit({key:req.get('Idempotency-Key'),hash,bytes:req.file.buffer,mime,answers,reviewRequested});
+      const answers=validateAnswers(parsed,{allowEstimatedFabric:reviewRequested});
+      const phone=req.get('X-WhatsApp-Customer');
+      if (phone && (!reviewRequested || !whatsappPhone(phone))) return res.status(400).json({message:'Invalid WhatsApp customer.'});
+      const hash=requestFingerprint(req.file.buffer,mime,answers) + (reviewRequested ? ':review' : '') + (phone || '');
+      const job=await store.submit({key:req.get('Idempotency-Key'),hash,bytes:req.file.buffer,mime,answers,reviewRequested,phone});
       res.status(202).json({job_id:job._id,status:job.status});
     }));
+  router.post('/manufacturer-review',(req,res,next)=>rateLimit('manufacturer-review',20,req,res,next),asyncRoute(async(req,res)=>{
+    const phone=req.get('X-WhatsApp-Customer');
+    const id=req.body?.job_id;
+    if(!whatsappPhone(phone)||!jobId(id||'')) return res.status(400).json({message:'Supply the WhatsApp customer and quotation job.'});
+    const project=await store.getReviewProject(phone,id);
+    if(!project) return res.status(404).json({message:'Quotation is unavailable for review.'});
+    return submitForReview({params:{id:project.projectId},user:{_id:project.owner},whatsappReview:true},res);
+  }));
   router.get('/:jobId',(req,res,next)=>rateLimit('poll',120,req,res,next),asyncRoute(async(req,res)=>{
     if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});
     const job=await store.get(req.params.jobId);
