@@ -93,11 +93,13 @@ export function createQuotationJobRouter(store=quotationJobStore){
     if (!jobId(req.params.jobId)) return res.status(404).json({message:'Quotation job not found.'});
     const job = await store.get(req.params.jobId);
     if (!job || job.status !== 'needs_input') return res.status(409).json({message:'Job is not awaiting input.'});
-    res.json(validateDraftAnswers(req.body?.answers));
+    res.json(validateDraftAnswers(req.body?.answers,{allowEstimatedFabric:job.reviewRequested===true}));
   }));
   router.post('/:jobId/answers',(req,res,next)=>rateLimit('answers',20,req,res,next),asyncRoute(async(req,res)=>{
     if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});
-    const answers=validateAnswers(req.body?.answers);
+    const current=await store.get(req.params.jobId);
+    if (!current) return res.status(404).json({message:'Quotation job not found.'});
+    const answers=validateAnswers(req.body?.answers,{allowEstimatedFabric:current.reviewRequested===true});
     const confirmReview = req.body?.confirm_review === true;
     if(!Object.keys(answers).length && !confirmReview)return res.status(400).json({message:'Supply at least one structured answer.'});
     const job=await store.answer(req.params.jobId,answers,{confirmReview});
