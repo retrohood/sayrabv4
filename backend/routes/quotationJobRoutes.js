@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { timingSafeEqual } from 'node:crypto';
-import { JOB_LIMITS, validateAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
+import { JOB_LIMITS, quotationReview, validateAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
 import { quotationJobStore } from '../services/quotationJobQueue.js';
 
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:JOB_LIMITS.bytes,files:1,fields:1,fieldSize:32768,parts:3}}).single('file');
@@ -34,6 +34,12 @@ export function createQuotationJobRouter(store=quotationJobStore){
   function publicStatus(job){
     const result={job_id:job._id,status:job.status};
     if(job.status==='needs_input'){result.missing_fields=(job.missingFields||[]).map(f=>f.field);result.questions=job.missingFields||[];}
+    if (job.status==='needs_input' && job.reviewRequested && !job.reviewConfirmed) {
+      const review = quotationReview(job.analysis || {}, job.answers || {});
+      result.review = review;
+      result.missing_fields = review.missing.map(item => item.field);
+      result.questions = review.missing;
+    }
     if(job.status==='failed')result.error=job.error;
     if(job.status==='completed'){
       const exp=Math.min(Math.floor(Date.now()/1000)+JOB_LIMITS.downloadSeconds,Math.floor(new Date(job.expiresAt).getTime()/1000));
@@ -70,8 +76,9 @@ export function createQuotationJobRouter(store=quotationJobStore){
       let parsed={};
       if(req.body?.answers){try{parsed=JSON.parse(req.body.answers);}catch{return res.status(400).json({message:'answers must be valid JSON.'});}}
       const answers=validateAnswers(parsed);
-      const hash=requestFingerprint(req.file.buffer,mime,answers);
-      const job=await store.submit({key:req.get('Idempotency-Key'),hash,bytes:req.file.buffer,mime,answers});
+      const reviewRequested = req.get('X-Quotation-Review') === '1';
+      const hash=requestFingerprint(req.file.buffer,mime,answers) + (reviewRequested ? ':review' : '');
+      const job=await store.submit({key:req.get('Idempotency-Key'),hash,bytes:req.file.buffer,mime,answers,reviewRequested});
       res.status(202).json({job_id:job._id,status:job.status});
     }));
   router.get('/:jobId',(req,res,next)=>rateLimit('poll',120,req,res,next),asyncRoute(async(req,res)=>{
@@ -83,8 +90,9 @@ export function createQuotationJobRouter(store=quotationJobStore){
   router.post('/:jobId/answers',(req,res,next)=>rateLimit('answers',20,req,res,next),asyncRoute(async(req,res)=>{
     if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});
     const answers=validateAnswers(req.body?.answers);
-    if(!Object.keys(answers).length)return res.status(400).json({message:'Supply at least one structured answer.'});
-    const job=await store.answer(req.params.jobId,answers);
+    const confirmReview = req.body?.confirm_review === true;
+    if(!Object.keys(answers).length && !confirmReview)return res.status(400).json({message:'Supply at least one structured answer.'});
+    const job=await store.answer(req.params.jobId,answers,{confirmReview});
     if(!job)return res.status(404).json({message:'Quotation job not found or expired.'});
     res.status(202).json({job_id:job._id,status:job.status});
   }));
