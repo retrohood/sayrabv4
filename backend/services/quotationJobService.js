@@ -57,6 +57,22 @@ export function validateAnswers(input) {
   return out;
 }
 
+export function validateDraftAnswers(input) {
+  if (!input || Array.isArray(input) || typeof input !== 'object') throw fail('answers must be a JSON object.');
+  const accepted = {}, issues = {};
+  for (const [field, value] of Object.entries(input)) {
+    if (!allowed.has(field)) continue;
+    try {
+      Object.assign(accepted, validateAnswers({[field]:value}));
+    } catch {
+      issues[field] = field === 'material' && validText(value)
+        ? {code:'fabric_not_in_catalog',requested:value.trim(),choices:fabricKeys}
+        : {code:'invalid_specification'};
+    }
+  }
+  return {accepted, issues};
+}
+
 export async function validateAttachment(file) {
   if (!file?.buffer?.length) throw fail('Upload one file using the file field.');
   const b=file.buffer;
@@ -208,8 +224,14 @@ export function quotationReview(analysis, answers = {}) {
   if (!own(facts, 'decorations') && candidates.length && candidates.every(Boolean)) {
     proposal.decorations = candidates;
   }
+  const observedFabric = analysis.techPackInfo?.fabric_appearance;
+  const recommendedFabric = normalizeMaterial(observedFabric?.recommendation);
   return {
     proposal,
+    fabric_options: fabricKeys,
+    ...(!own(facts, 'material') && validText(observedFabric?.looks_like, 80) ? {
+      fabric_suggestion: {appearance:observedFabric.looks_like.trim(), catalog_material:recommendedFabric}
+    } : {}),
     missing: missing.filter(item => !own(proposal, item.field)).map(item => {
       if (item.field !== 'decorations') return item;
       if (!observations.length) return {...item, question:'Are there any logos or prints we should include? Say “no logos” if there are none.'};
