@@ -38,14 +38,29 @@ function normalizeDecoration(d) {
 }
 
 const allowed = new Set(['quantity','garment_type','material','gsm','sizes','decorations','destination_country','packed_weight_kg','notes']);
-export function validateAnswers(input) {
+function estimatedFabricName(value) {
+  if (!validText(value, 80)) return null;
+  const name = norm(value).replace(/_fabric$/, '');
+  if (!/^[a-z0-9][a-z0-9_./&%]*$/.test(name) || !/[a-z]/.test(name) || own(Object.prototype, name) ||
+      ['default','unknown','unspecified','other','none','not_sure','n/a'].includes(name)) return null;
+  return name;
+}
+
+function fabricRateEstimate(material) {
+  if (!material || normalizeMaterial(material)) return undefined;
+  return {rate_per_kg:FABRIC_RATES.default,currency:'PKR',source:'standard_factory_estimate'};
+}
+
+export function validateAnswers(input, {allowEstimatedFabric = false} = {}) {
   if (!input || Array.isArray(input) || typeof input !== 'object') throw fail('answers must be a JSON object.');
   for (const k of Object.keys(input)) if (!allowed.has(k)) throw fail('Unknown answer: ' + k);
   const out = {};
   for (const [k,v] of Object.entries(input)) {
     if (k==='quantity' && number(v,1,JOB_LIMITS.maxQuantity,true)) out[k]=v;
     else if (k==='garment_type' && normalizeGarment(v)) out[k]=normalizeGarment(v);
-    else if (k==='material' && normalizeMaterial(v)) out[k]=normalizeMaterial(v);
+    else if (k==='material' && (normalizeMaterial(v) || (allowEstimatedFabric && estimatedFabricName(v)))) {
+      out[k]=normalizeMaterial(v) || estimatedFabricName(v);
+    }
     else if (k==='gsm' && number(v,50,1000)) out[k]=v;
     else if (k==='sizes' && Array.isArray(v) && v.length>=1 && v.length<=20 && v.every(s=>validText(s,24)) && new Set(v.map(s=>s.trim().toUpperCase())).size===v.length) out[k]=v.map(s=>s.trim());
     else if (k==='decorations' && Array.isArray(v) && v.length<=30 && v.every(d=>normalizeDecoration(d))) out[k]=v.map(normalizeDecoration);
@@ -57,20 +72,21 @@ export function validateAnswers(input) {
   return out;
 }
 
-export function validateDraftAnswers(input) {
+export function validateDraftAnswers(input, options = {}) {
   if (!input || Array.isArray(input) || typeof input !== 'object') throw fail('answers must be a JSON object.');
   const accepted = {}, issues = {};
   for (const [field, value] of Object.entries(input)) {
     if (!allowed.has(field)) continue;
     try {
-      Object.assign(accepted, validateAnswers({[field]:value}));
+      Object.assign(accepted, validateAnswers({[field]:value},options));
     } catch {
       issues[field] = field === 'material' && validText(value)
         ? {code:'fabric_not_in_catalog',requested:value.trim(),choices:fabricKeys}
         : {code:'invalid_specification'};
     }
   }
-  return {accepted, issues};
+  const fabric_rate_estimate = fabricRateEstimate(accepted.material);
+  return {accepted, issues, ...(fabric_rate_estimate ? {fabric_rate_estimate} : {})};
 }
 
 export async function validateAttachment(file) {
@@ -107,7 +123,7 @@ export function validDownload(id,expiry,signature,secret,now=Date.now()) {
 const question = (field, question, choices) => ({ field, question, ...(choices ? { choices } : {}) });
 // Only accept explicitly documented facts or caller-confirmed structured answers.
 // A size chart alone does not establish which sizes the customer intends to order.
-export function evaluateReadiness(analysis, answers={}) {
+export function evaluateReadiness(analysis, answers={}, {allowEstimatedFabric = false} = {}) {
   const info=analysis.techPackInfo || {}, evidence=info.evidence || {};
   const facts={...answers}, missing=[];
   if (!own(facts,'quantity') && evidence.quantity==='explicit' && number(info.totalUnits,1,JOB_LIMITS.maxQuantity,true)) facts.quantity=info.totalUnits;
@@ -116,7 +132,7 @@ export function evaluateReadiness(analysis, answers={}) {
     if (type) facts.garment_type=type;
   }
   if (!own(facts,'material') && evidence.material==='explicit') {
-    const material=normalizeMaterial(info.fabric?.name);
+    const material=normalizeMaterial(info.fabric?.name) || (allowEstimatedFabric && estimatedFabricName(info.fabric?.name));
     if (material) facts.material=material;
   }
   if (!own(facts,'gsm') && evidence.gsm==='explicit' && number(info.fabric?.gsm,50,1000)) facts.gsm=info.fabric.gsm;
@@ -157,7 +173,9 @@ export function calculateJobQuote(facts,analysis) {
     fabric:{name:facts.material,gsm:facts.gsm},decorations:facts.decorations,
     ...(facts.packed_weight_kg ? {packedWeightKg:facts.packed_weight_kg} : {})};
   const quotation=generateQuotation(spec,facts.quantity,{marginPct:30});
+  const estimatedRate = fabricRateEstimate(facts.material);
   const assumptions=[
+    ...(estimatedRate ? ['Fabric rate for '+facts.material.replace(/_/g,' ')+': estimated at PKR '+estimatedRate.rate_per_kg.toLocaleString('en-US')+'/kg using the standard factory fallback. Subject to supplier confirmation.'] : []),
     'Draft factory estimate; validity subject to manufacturer acceptance and physical sample.',
     'Taxes, import duties, customs fees and carrier surcharges are excluded; no tax rate has been assumed.',
     'Shipping uses the standard USD 10/kg estimate; destination-specific charges may differ.',
@@ -216,7 +234,7 @@ export async function renderQuotationPdf(job,facts,result) {
 }
 
 export function quotationReview(analysis, answers = {}) {
-  const {facts, missing} = evaluateReadiness(analysis, answers);
+  const {facts, missing} = evaluateReadiness(analysis, answers, {allowEstimatedFabric:true});
   const observations = (Array.isArray(analysis.decorations) ? analysis.decorations : []).slice(0, 30)
     .filter(item => item && typeof item === 'object');
   const candidates = observations.map(normalizeDecoration);
@@ -229,6 +247,7 @@ export function quotationReview(analysis, answers = {}) {
   return {
     proposal,
     fabric_options: fabricKeys,
+    ...(fabricRateEstimate(proposal.material) ? {fabric_rate_estimate:fabricRateEstimate(proposal.material)} : {}),
     ...(!own(facts, 'material') && validText(observedFabric?.looks_like, 80) ? {
       fabric_suggestion: {appearance:observedFabric.looks_like.trim(), catalog_material:recommendedFabric}
     } : {}),
@@ -260,7 +279,7 @@ export function quotationReview(analysis, answers = {}) {
 
 export async function processQuotationJob(job,{analyze=analyzeAttachment,render=renderQuotationPdf}={}) {
   const analysis=job.analysis || await analyze(job);
-  const {facts,missing}=evaluateReadiness(analysis,job.answers||{});
+  const {facts,missing}=evaluateReadiness(analysis,job.answers||{},{allowEstimatedFabric:job.reviewRequested===true});
   if(missing.length || (job.reviewRequested && !job.reviewConfirmed)) {
     return {status:'needs_input',analysis,missingFields:missing};
   }

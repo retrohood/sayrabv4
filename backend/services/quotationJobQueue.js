@@ -44,7 +44,7 @@ export const quotationJobStore={
     if (confirmReview && !job.reviewRequested) throw Object.assign(new Error('This job has no review to confirm.'),{status:400});
     const proposal = confirmReview && job.reviewRequested && !job.reviewConfirmed
       ? quotationReview(job.analysis || {}, existing).proposal : {};
-    const merged = validateAnswers({...existing,...proposal,...answer});
+    const merged = validateAnswers({...existing,...proposal,...answer},{allowEstimatedFabric:job.reviewRequested===true});
     const next=await QuotationJob.findOneAndUpdate({...active(id),status:'needs_input',updatedAt:job.updatedAt},
       {$set:{answers:merged,reviewConfirmed:job.reviewConfirmed || (job.reviewRequested && confirmReview),status:'queued',missingFields:[],attempts:0},$unset:{error:1,leaseToken:1,leaseUntil:1}},
       {new:true}).lean();
