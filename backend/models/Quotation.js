@@ -17,6 +17,7 @@ const quotationSchema = new mongoose.Schema(
     calculation: { type: mongoose.Schema.Types.Mixed, required: true },
     versions: { type: [mongoose.Schema.Types.Mixed], default: [] },
     assignedManufacturer: { type: mongoose.Schema.Types.ObjectId, ref: 'Manufacturer', default: null },
+    manufacturerLinkExpiresAt: { type: Date },
     adminNotes: { type: String, default: '' },
     manufacturerNotes: { type: String, default: '' },
     manufacturerProposal: { type: mongoose.Schema.Types.Mixed, default: null },

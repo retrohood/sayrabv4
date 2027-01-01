@@ -58,6 +58,7 @@ export default function ManufacturersView({
   const [cancelQuoteModal, setCancelQuoteModal] = useState(null); // quotation object
   const [cancelReason, setCancelReason] = useState('');
   const [selectedQuoteDetail, setSelectedQuoteDetail] = useState(null);
+  const [reviewLink, setReviewLink] = useState(null);
   const [updatingQuote, setUpdatingQuote] = useState(false);
   const [adminChatQuotation, setAdminChatQuotation] = useState(null);
 
@@ -76,6 +77,16 @@ export default function ManufacturersView({
   useEffect(() => {
     fetchAdminQuotations();
   }, []);
+
+  const showManufacturerLink = async (quotationId) => {
+    setReviewLink({quotationId,message:'Loading manufacturer link…'});
+    try {
+      const response = await api.get(`/quotations/${quotationId}/manufacturer-link`);
+      setReviewLink({quotationId,url:response.data.url});
+    } catch (error) {
+      setReviewLink({quotationId,message:error.response?.data?.message || 'Could not load the manufacturer link.'});
+    }
+  };
 
   const handleAssignQuotation = async () => {
     if (!assignQuoteModal || !targetManufacturerId) {
@@ -1305,6 +1316,33 @@ export default function ManufacturersView({
               )}
             </div>
 
+            {selectedQuoteDetail.source === 'whatsapp' && selectedQuoteDetail.manufacturerLinkExpiresAt && (
+              <div className="border-t border-[#e5e9e3] p-4">
+                <button type="button" onClick={() => showManufacturerLink(selectedQuoteDetail._id)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#edf3e8] text-[#172033]">
+                  Get manufacturer review link
+                </button>
+                {reviewLink?.quotationId === selectedQuoteDetail._id && (
+                  <div className="mt-2">
+                    {reviewLink.url ? (
+                      <div className="flex gap-2">
+                        <input aria-label="Manufacturer review link" readOnly value={reviewLink.url}
+                          onFocus={event => event.target.select()} className="min-w-0 flex-1 rounded-lg border p-2 text-xs" />
+                        <button type="button" onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(reviewLink.url);
+                            setReviewLink({...reviewLink,message:'Link copied.'});
+                          } catch {
+                            setReviewLink({...reviewLink,message:'Select and copy the link above.'});
+                          }
+                        }} className="rounded-lg border px-3 text-xs font-bold">Copy</button>
+                      </div>
+                    ) : null}
+                    <p role="status" className="mt-1 text-xs text-[#526276]">{reviewLink.message}</p>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="p-4 border-t border-[#e5e9e3] flex items-center justify-between">
               <div>
                 {selectedQuoteDetail.status === 'production_started' ? (

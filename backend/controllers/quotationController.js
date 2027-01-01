@@ -363,17 +363,9 @@ export const submitForReview = async (req, res) => {
       return res.json(inMemoryDB.quotations.update(req.params.id, updates));
     }
 
-    const filter = req.whatsappReview
-      ? {_id:req.params.id,owner:req.user._id,source:'whatsapp',status:'draft',techPackImage:{$ne:''}}
-      : {_id:req.params.id};
-    const quotation = await Quotation.findOneAndUpdate(filter, updates, { new: true })
+    const quotation = await Quotation.findByIdAndUpdate(req.params.id, updates, { new: true })
       .populate('owner', 'fullName email phone')
       .populate('assignedManufacturer', 'name companyName email phone');
-    if (req.whatsappReview && !quotation) {
-      if (serialized.source === 'whatsapp' && !['draft','cancelled'].includes(serialized.status))
-        return res.json({quotation_id:serialized._id,status:serialized.status});
-      return res.status(409).json({message:'Quotation cannot be submitted for review.'});
-    }
 
     // Create persistent Admin Notification
     try {
@@ -394,7 +386,7 @@ export const submitForReview = async (req, res) => {
       console.warn('Failed to create AdminNotification:', notifErr.message);
     }
 
-    res.json(req.whatsappReview ? {quotation_id:quotation._id,status:quotation.status} : quotation);
+    res.json(quotation);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
@@ -430,7 +422,9 @@ export const assignToManufacturer = async (req, res) => {
       return res.json(inMemoryDB.quotations.update(req.params.id, updates));
     }
 
-    const updated = await Quotation.findByIdAndUpdate(req.params.id, updates, { new: true })
+    const updated = await Quotation.findByIdAndUpdate(req.params.id, {
+      $set:updates, $unset:{manufacturerLinkExpiresAt:1},
+    }, { new: true })
       .populate('owner', 'fullName email phone')
       .populate('assignedManufacturer', 'name companyName email phone');
 

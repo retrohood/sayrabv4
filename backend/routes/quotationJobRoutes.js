@@ -3,7 +3,8 @@ import multer from 'multer';
 import { timingSafeEqual } from 'node:crypto';
 import { JOB_LIMITS, quotationReview, validateAnswers, validateDraftAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
 import { quotationJobStore } from '../services/quotationJobQueue.js';
-import { submitForReview } from '../controllers/quotationController.js';
+import { assignDirectReview, authenticateManufacturerReview, readManufacturerReview, readOriginalTechPack, approveManufacturerReview } from '../services/manufacturerReviewLink.js';
+import { fileURLToPath } from 'node:url';
 
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:JOB_LIMITS.bytes,files:1,fields:1,fieldSize:32768,parts:3}}).single('file');
 const jobId=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -33,6 +34,31 @@ export function createQuotationJobRouter(store=quotationJobStore){
     if(!equal(bearer||req.get('X-API-Key'),apiKey()))return res.status(401).json({message:'Invalid quotation API key.'});
     res.set('Cache-Control','no-store');next();
   }
+  const reviewPage = name => fileURLToPath(new URL('../views/'+name,import.meta.url));
+  function protectReviewPage(req,res,next) {
+    res.set({
+      'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer',
+      'X-Content-Type-Options':'nosniff', 'X-Robots-Tag':'noindex, nofollow',
+      'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    });
+    next();
+  }
+  router.get('/manufacturer-page',protectReviewPage,(req,res)=>res.sendFile(reviewPage('manufacturerReview.html'),{cacheControl:false}));
+  router.get('/manufacturer-page.js',protectReviewPage,(req,res)=>res.sendFile(reviewPage('manufacturerReview.js'),{cacheControl:false}));
+  router.use('/manufacturer-access',protectReviewPage,
+    (req,res,next)=>rateLimit('manufacturer-access',120,req,res,next),
+    asyncRoute(async(req,res,next)=>{
+      req.reviewAccess=await authenticateManufacturerReview(req.get('Authorization'));
+      next();
+    }));
+  router.get('/manufacturer-access',asyncRoute(async(req,res)=>res.json(await readManufacturerReview(req.reviewAccess))));
+  router.get('/manufacturer-access/tech-pack',asyncRoute(async(req,res)=>{
+    const attachment=await readOriginalTechPack(req.reviewAccess);
+    const ext={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[attachment.mime];
+    res.set({'Content-Type':attachment.mime,'Content-Disposition':'attachment; filename="original-tech-pack.'+ext+'"'});
+    res.send(attachment.bytes);
+  }));
+  router.post('/manufacturer-access/approve',asyncRoute(async(req,res)=>res.json(await approveManufacturerReview(req.reviewAccess,req.body))));
   function publicStatus(job){
     const result={job_id:job._id,status:job.status};
     if (!job.analysis && ((job.status==='queued' && job.attempts===1) ||
@@ -97,7 +123,7 @@ export function createQuotationJobRouter(store=quotationJobStore){
     if(!whatsappPhone(phone)||!jobId(id||'')) return res.status(400).json({message:'Supply the WhatsApp customer and quotation job.'});
     const project=await store.getReviewProject(phone,id);
     if(!project) return res.status(404).json({message:'Quotation is unavailable for review.'});
-    return submitForReview({params:{id:project.projectId},user:{_id:project.owner},whatsappReview:true},res);
+    return res.json(await assignDirectReview(project));
   }));
   router.get('/:jobId',(req,res,next)=>rateLimit('poll',120,req,res,next),asyncRoute(async(req,res)=>{
     if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});

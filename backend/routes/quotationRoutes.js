@@ -27,6 +27,7 @@ import {
   releaseQuotationPayment,
 } from '../controllers/quotationController.js';
 import { protect, optionalAuth, requireFundraiser, requireAdmin } from '../middleware/auth.js';
+import { getManufacturerReviewLink } from '../services/manufacturerReviewLink.js';
 
 const router = express.Router();
 
@@ -44,6 +45,13 @@ router.get('/my', protect, getMyQuotations);
 router.get('/manufacturer-review', protect, getManufacturerQuotations);
 router.get('/manufacturer/assigned', protect, getManufacturerQuotations);
 router.get('/admin/all', protect, getAllAdminQuotations);
+router.get('/:id/manufacturer-link', protect, requireAdmin, async (req,res) => {
+  try {
+    res.set('Cache-Control','no-store').json(await getManufacturerReviewLink(req.params.id));
+  } catch (error) {
+    res.status(error.status || 500).json({message:error.status ? error.message : 'Review link is unavailable.'});
+  }
+});
 router.post('/analyze', optionalAuth, analyzeTechPack);
 router.post('/calculate', optionalAuth, calculateAndSaveQuotation);
 router.get('/:id', optionalAuth, getQuotationById);
