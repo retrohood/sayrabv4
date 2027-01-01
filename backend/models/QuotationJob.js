@@ -8,6 +8,8 @@ const schema = new mongoose.Schema({
   fileBytes: {type:Buffer,required:true,select:false},
   mimeType: {type:String,required:true},
   answers: {type:mongoose.Schema.Types.Mixed,default:()=>({})},
+  reviewRequested: {type:Boolean,default:false},
+  reviewConfirmed: {type:Boolean,default:false},
   analysis: {type:mongoose.Schema.Types.Mixed},
   missingFields: {type:mongoose.Schema.Types.Mixed,default:()=>[]},
   facts: {type:mongoose.Schema.Types.Mixed},
