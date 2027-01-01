@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { timingSafeEqual } from 'node:crypto';
-import { JOB_LIMITS, quotationReview, validateAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
+import { JOB_LIMITS, quotationReview, validateAnswers, validateDraftAnswers, validateAttachment, requestFingerprint, signDownload, validDownload } from '../services/quotationJobService.js';
 import { quotationJobStore } from '../services/quotationJobQueue.js';
 
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:JOB_LIMITS.bytes,files:1,fields:1,fieldSize:32768,parts:3}}).single('file');
@@ -88,6 +88,12 @@ export function createQuotationJobRouter(store=quotationJobStore){
     const job=await store.get(req.params.jobId);
     if(!job)return res.status(404).json({message:'Quotation job not found or expired.'});
     res.json(publicStatus(job));
+  }));
+  router.post('/:jobId/draft/validate',(req,res,next)=>rateLimit('draft',30,req,res,next),asyncRoute(async(req,res)=>{
+    if (!jobId(req.params.jobId)) return res.status(404).json({message:'Quotation job not found.'});
+    const job = await store.get(req.params.jobId);
+    if (!job || job.status !== 'needs_input') return res.status(409).json({message:'Job is not awaiting input.'});
+    res.json(validateDraftAnswers(req.body?.answers));
   }));
   router.post('/:jobId/answers',(req,res,next)=>rateLimit('answers',20,req,res,next),asyncRoute(async(req,res)=>{
     if(!jobId(req.params.jobId))return res.status(404).json({message:'Quotation job not found.'});
