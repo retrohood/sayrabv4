@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import QuotationJob from '../models/QuotationJob.js';
-import { JOB_LIMITS, processQuotationJob } from './quotationJobService.js';
+import { JOB_LIMITS, processQuotationJob, quotationReview, validateAnswers } from './quotationJobService.js';
 
 const MAX_ATTEMPTS=3, LEASE_MS=5*60*1000;
 let indexes, indexConnection;
@@ -16,12 +16,12 @@ export async function readyQuotationStore() {
 function active(id) {return {_id:id,expiresAt:{$gt:new Date()}};}
 
 export const quotationJobStore={
-  async submit({key,hash,bytes,mime,answers}){
+  async submit({key,hash,bytes,mime,answers,reviewRequested=false}){
     await readyQuotationStore();
     let job;
     try {
       job=await QuotationJob.create({_id:randomUUID(),idempotencyKey:key,requestHash:hash,fileBytes:bytes,mimeType:mime,
-        answers,status:'queued',expiresAt:new Date(Date.now()+JOB_LIMITS.retentionDays*86400000)});
+        answers,reviewRequested,status:'queued',expiresAt:new Date(Date.now()+JOB_LIMITS.retentionDays*86400000)});
     } catch(error){
       if(error.code!==11000) throw error;
       job=await QuotationJob.findOne({idempotencyKey:key}).select('status requestHash expiresAt').lean();
@@ -34,15 +34,19 @@ export const quotationJobStore={
     await readyQuotationStore();
     return QuotationJob.findOne(active(id)).lean();
   },
-  async answer(id,answer){
+  async answer(id,answer,{confirmReview=false}={}){
     await readyQuotationStore();
     const job=await QuotationJob.findOne(active(id)).lean();
     if(!job) return null;
     const existing=job.answers||{};
-    if(Object.keys(answer).every(k=>JSON.stringify(existing[k])===JSON.stringify(answer[k]))) return job;
+    if (!confirmReview && Object.keys(answer).every(k=>JSON.stringify(existing[k])===JSON.stringify(answer[k]))) return job;
     if(job.status!=='needs_input') throw Object.assign(new Error('Job is not awaiting input.'),{status:409});
+    if (confirmReview && !job.reviewRequested) throw Object.assign(new Error('This job has no review to confirm.'),{status:400});
+    const proposal = confirmReview && job.reviewRequested && !job.reviewConfirmed
+      ? quotationReview(job.analysis || {}, existing).proposal : {};
+    const merged = validateAnswers({...existing,...proposal,...answer});
     const next=await QuotationJob.findOneAndUpdate({...active(id),status:'needs_input',updatedAt:job.updatedAt},
-      {$set:{answers:{...existing,...answer},status:'queued',missingFields:[],attempts:0},$unset:{error:1,leaseToken:1,leaseUntil:1}},
+      {$set:{answers:merged,reviewConfirmed:job.reviewConfirmed || (job.reviewRequested && confirmReview),status:'queued',missingFields:[],attempts:0},$unset:{error:1,leaseToken:1,leaseUntil:1}},
       {new:true}).lean();
     if(!next) throw Object.assign(new Error('Job changed; poll before retrying answers.'),{status:409});
     return next;

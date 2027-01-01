@@ -199,11 +199,53 @@ export async function renderQuotationPdf(job,facts,result) {
   return Buffer.from(await doc.save());
 }
 
+export function quotationReview(analysis, answers = {}) {
+  const {facts, missing} = evaluateReadiness(analysis, answers);
+  const observations = (Array.isArray(analysis.decorations) ? analysis.decorations : []).slice(0, 30)
+    .filter(item => item && typeof item === 'object');
+  const candidates = observations.map(normalizeDecoration);
+  const proposal = {...facts};
+  if (!own(facts, 'decorations') && candidates.length && candidates.every(Boolean)) {
+    proposal.decorations = candidates;
+  }
+  return {
+    proposal,
+    missing: missing.filter(item => !own(proposal, item.field)).map(item => {
+      if (item.field !== 'decorations') return item;
+      if (!observations.length) return {...item, question:'Are there any logos or prints we should include? Say “no logos” if there are none.'};
+      const details = observations.map((item, index) => {
+        const needed = [];
+        if (!validText(item.placement)) needed.push('placement');
+        if (!validText(item.technique)) needed.push('print or embroidery technique');
+        if (!number(item.width_in, 0.1, 100) || !number(item.height_in, 0.1, 100)) needed.push('width and height in inches');
+        if (norm(item.technique) === 'screen_printing' && !number(item.color_count,1,20,true)) needed.push('number of ink colors');
+        return needed.length ? 'Logo ' + (index + 1) + ' needs ' + needed.join(', ') : null;
+      }).filter(Boolean);
+      return {...item, question: details.length ? details.join('. ') + '.' : 'Please confirm the visible logos or tell us what to change.'};
+    }),
+    decorations_need_confirmation: !own(facts, 'decorations'),
+    incomplete_views: analysis.viewsComplete !== true,
+    visible_decorations: observations.map(item => ({
+      name: validText(item.name) ? item.name.trim() : null,
+      placement: validText(item.placement) ? item.placement.trim() : null,
+      technique: validText(item.technique) ? item.technique.trim() : null,
+      width_in: number(item.width_in, 0.1, 100) ? item.width_in : null,
+      height_in: number(item.height_in, 0.1, 100) ? item.height_in : null,
+      ...(number(item.color_count, 1, 20, true) ? {color_count:item.color_count} : {})
+    }))
+  };
+}
+
 export async function processQuotationJob(job,{analyze=analyzeAttachment,render=renderQuotationPdf}={}) {
   const analysis=job.analysis || await analyze(job);
   const {facts,missing}=evaluateReadiness(analysis,job.answers||{});
-  if(missing.length) return {status:'needs_input',analysis,missingFields:missing};
+  if(missing.length || (job.reviewRequested && !job.reviewConfirmed)) {
+    return {status:'needs_input',analysis,missingFields:missing};
+  }
   const result=calculateJobQuote(facts,analysis);
+  if (job.reviewRequested && job.reviewConfirmed) {
+    result.assumptions.push('Artwork and any estimated decoration sizes were reviewed for pricing. Final dimensions are subject to sample approval.');
+  }
   const pdf=await render(job,facts,result);
   return {status:'completed',analysis,missingFields:[],facts,quote:result.quotation,assumptions:result.assumptions,pdf,
     filename:'sayrab-quotation-'+job._id+'.pdf'};
