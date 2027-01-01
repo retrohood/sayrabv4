@@ -33,6 +33,8 @@ export function createQuotationJobRouter(store=quotationJobStore){
   }
   function publicStatus(job){
     const result={job_id:job._id,status:job.status};
+    if (!job.analysis && ((job.status==='queued' && job.attempts===1) ||
+        (job.status==='processing' && job.attempts===2))) result.analysis_retrying=true;
     if(job.status==='needs_input'){result.missing_fields=(job.missingFields||[]).map(f=>f.field);result.questions=job.missingFields||[];}
     if (job.status==='needs_input' && job.reviewRequested && !job.reviewConfirmed) {
       const review = quotationReview(job.analysis || {}, job.answers || {});
