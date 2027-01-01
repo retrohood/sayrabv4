@@ -43,6 +43,12 @@ const satin = quotationReview(satinAnalysis,{quantity:16}).proposal;
 assert.equal(satin.material,'satin');
 assert.equal(satin.sizes.length,7);
 assert.equal(satin.decorations[0].color_count,5);
+const extractionWithoutEvidence = quotationReview({
+  techPackInfo:{garmentType:'jacket',fabric:{name:'satin',gsm:400}},
+});
+assert.deepEqual(extractionWithoutEvidence.missing.map(item=>item.field),['quantity']);
+assert.equal(extractionWithoutEvidence.proposal.material,'satin');
+assert.equal(extractionWithoutEvidence.proposal.gsm,400);
 const priceAt = gsm => calculateJobQuote({...satin,gsm},satinAnalysis,{whatsapp:true}).quotation.requestedOrder;
 assert.equal(priceAt(374).costing.shippingUnitUsd,priceAt(350).costing.shippingUnitUsd);
 assert.equal(priceAt(375).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,1);

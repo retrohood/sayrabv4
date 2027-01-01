@@ -284,9 +284,10 @@ export function quotationReview(analysis, answers = {}) {
   const appearance = info.fabric_appearance || {};
   const garment = facts.garment_type || normalizeGarment(info.garmentType) || 'polo';
   const [defaultFabric, defaultGsm] = garmentDefaults[garment] || ['cotton', 280];
-  const recommended = normalizeMaterial(appearance.recommendation) ||
-    estimatedFabricName(appearance.recommendation);
-  const material = facts.material || recommended || defaultFabric;
+  const draftMaterial = [info.fabric?.name, appearance.recommendation]
+    .map(name => normalizeMaterial(name) || estimatedFabricName(name)).find(Boolean);
+  const draftGsm = [info.fabric?.gsm,appearance.recommended_gsm].find(value => number(value,50,1000));
+  const material = facts.material || draftMaterial || defaultFabric;
   const observations = Array.isArray(analysis.decorations) ? analysis.decorations.slice(0, 30) : [];
   const decorations = observations.filter(item => item && typeof item === 'object').map(item => {
     const isPrint = norm(item.technique) === 'screen_printing';
@@ -299,7 +300,7 @@ export function quotationReview(analysis, answers = {}) {
   }).filter(Boolean);
   const proposal = {
     ...facts, garment_type:garment, material,
-    gsm:facts.gsm || (number(appearance.recommended_gsm,50,1000) ? appearance.recommended_gsm : defaultGsm),
+    gsm:facts.gsm || draftGsm || defaultGsm,
     sizes:facts.sizes || (facts.quantity === 1 ? ['M'] : ['XS','S','M','L','XL','2XL','3XL']),
     decorations:facts.decorations || decorations,
   };

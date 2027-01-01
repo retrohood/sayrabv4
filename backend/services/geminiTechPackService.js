@@ -128,12 +128,12 @@ JSON schema:
 {
   "styleName": "Garment title or style identifier",
   "garmentType": "polo | rugby_polo | tshirt | hoodie | zipup | reversible_zipup | crewneck | jacket | shorts | pants | other",
-  "totalUnits": 1,
+  "totalUnits": ${strictQuotation ? 'null' : '1'},
   "orderType": "sample | bulk",
   "fabric": {
     "name": "Fabric name e.g. Double Knit Fabric, French Terry, Single Jersey",
     "composition": "e.g. 80% cotton / 20% polyester",
-    "gsm": 300,
+    "gsm": ${strictQuotation ? 'null' : '300'},
     "role": "main"
   },
   "colors": ["#hex1", "#hex2"],
@@ -161,6 +161,19 @@ JSON schema:
     "end": "string"
   },
   "notes": "string",
+  ${strictQuotation ? `"evidence": {
+    "quantity": "unknown",
+    "material": "unknown",
+    "gsm": "unknown",
+    "sizes": "unknown",
+    "garment_type": "unknown"
+  },
+  "sizes": null,
+  "fabric_appearance": {
+    "looks_like": null,
+    "recommendation": null,
+    "recommended_gsm": null
+  },` : ''}
   "confidence": "HIGH | MEDIUM | LOW"
 }
 
