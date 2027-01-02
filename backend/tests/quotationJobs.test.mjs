@@ -59,7 +59,7 @@ assert.equal(fabricBaseAt(375),1498);
 assert.equal(fabricBaseAt(400),1596);
 const layeredTechPack = {
   techPackInfo:{garmentType:'zipup',styleName:'Sunfade zip-up',has_zipper:true,
-    effects:[{name:'Sun fade',target:'garment'}]},
+    effects:[{name:'Sun fade',target:'garment'},{name:'Custom aged coating',target:'garment'}]},
   effects:[{name:'Sunfaded',target:'garment'},{name:'Custom aged coating',target:'zipper'}],
   decorations:[
     {name:'Crest ink base',artwork_id:'crest',layer:1,technique:'screen_printing',placement:'left_chest',width_in:6,height_in:6,color_count:2},

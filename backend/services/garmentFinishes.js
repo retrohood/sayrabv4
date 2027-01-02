@@ -21,6 +21,10 @@ export function garmentEffects(...lists) {
       if (!effects.has(effectId)) effects.set(effectId,{name:process === 'sunfade' ? 'Sunfade' : name,target});
     }
   }
+  // One process reported both generically and on the zipper is one charge.
+  for (const key of effects.keys()) {
+    if (key.startsWith('zipper:')) effects.delete('garment:' + key.slice('zipper:'.length));
+  }
   return [...effects.values()].slice(0,maxEffects);
 }
 
