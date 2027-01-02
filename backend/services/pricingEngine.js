@@ -5,6 +5,8 @@
  * Deterministic manufacturing rate calculations & dual independent sample/bulk evaluations.
  */
 
+import { quotationFinishes } from './garmentFinishes.js';
+
 export const REFERENCE_BULK_QUANTITY = 30;
 export const USD_EXCHANGE_RATE = 280;
 
@@ -98,14 +100,6 @@ export const DTF_DTG_RATES = {
 export const RHINESTONE_DIE_COST = 5000; // PKR 5,000 one-time fixed die
 export const RHINESTONE_PRODUCTION_BASE = 600; // PKR variable per garment
 
-// 8. DISTRESSING RULES (PKR / unit)
-export const DISTRESSING_RULES = [
-  { minQty: 1, maxQty: 1, rate: 500 },
-  { minQty: 2, maxQty: 9, rate: 200 },
-  { minQty: 10, maxQty: 100, rate: 100 },
-  { minQty: 101, maxQty: Infinity, rate: 50 },
-];
-
 // 9. PATTERN DEVELOPMENT (PKR 1,200 per size, one-time fixed)
 export const PATTERN_RATE_PER_SIZE = 1200;
 
@@ -117,6 +111,7 @@ export const PATCH_UNIT_RATE = 150;
 export const SHIPPING_RATE_PER_KG_USD = 10;
 export const SHIPPING_RATES = { perKgUsd: SHIPPING_RATE_PER_KG_USD };
 export const quotationGsmSteps = gsm => Math.max(0, Math.floor(((Number(gsm) || 0) - 350) / 25));
+export const heavyFabricShippingUsd = gsm => 2 * quotationGsmSteps(gsm);
 
 // Reference packed garment weights at the indicated GSM. These are estimates,
 // not measured parcel weights; use an explicitly supplied packed weight when known.
@@ -140,7 +135,7 @@ export function estimateShipping(spec = {}, { quotationGsmPricing = false } = {}
   const [referenceWeight, referenceGsm] = PACKED_WEIGHT_REFERENCES[key] || PACKED_WEIGHT_REFERENCES.default;
   const gsm = Number(fabric.gsm);
   const weightGsm = quotationGsmPricing ? Math.min(gsm, 350) : gsm;
-  const gsmSurchargeUsd = quotationGsmPricing ? quotationGsmSteps(gsm) : 0;
+  const gsmSurchargeUsd = quotationGsmPricing ? heavyFabricShippingUsd(gsm) : 0;
   const explicit = Number(spec.packedWeightKg ?? spec.garment?.packedWeightKg);
   const weightKg = Number.isFinite(explicit) && explicit > 0
     ? explicit
@@ -187,7 +182,8 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
 
   const rawType = spec.garment_type || spec.garmentType || spec.garment?.type || 'polo';
   const garmentKey = String(rawType).toLowerCase().replace(/[\s-]/g, '_');
-  const normalizedGarment = GARMENT_RATES[garmentKey] ? garmentKey : 'polo';
+  const normalizedGarment = ['zipup','zip_up'].includes(garmentKey) ? 'hoodie'
+    : Object.hasOwn(GARMENT_RATES,garmentKey) ? garmentKey : 'polo';
 
   // -------------------------------------------------------------
   // 1. FABRIC CALCULATION (Variable, Quantity-Independent Rate)
@@ -265,7 +261,7 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
   const rawDecorations = spec.embroidery || spec.decorations || spec.embellishments || [];
 
   rawDecorations.forEach((deco, idx) => {
-    const decoType = String(deco.type || deco.technique || 'regular').toLowerCase();
+    const decoType = String(deco.technique || deco.type || 'regular').toLowerCase();
     const isChenille = decoType.includes('chenille');
     const isPatch = decoType.includes('patch');
     const isRhinestone = decoType.includes('rhinestone') || decoType.includes('stone');
@@ -358,6 +354,7 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
         technique: 'Direct Embroidery',
       });
     }
+    if (Number.isInteger(deco.layer)) embroideryPlacements.at(-1).layer=deco.layer;
   });
 
   const embroideryUnitPkr = Math.round(totalEmbroideryPkr / qty);
@@ -372,22 +369,19 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
   });
 
   // -------------------------------------------------------------
-  // 5. DISTRESSING / VINTAGE WASH (Variable based on volume tier)
+  // 5. FIXED PER-GARMENT FINISHES, ZIPPER AND FUEL
   // -------------------------------------------------------------
-  let totalDistressingPkr = 0;
-  let distressingUnitPkr = 0;
-  if (spec.distressing) {
-    const match = DISTRESSING_RULES.find((r) => qty >= r.minQty && qty <= r.maxQty) || DISTRESSING_RULES[0];
-    distressingUnitPkr = match.rate;
-    totalDistressingPkr = distressingUnitPkr * qty;
+  const factoryAdditions = quotationFinishes(spec);
+  for (const item of factoryAdditions) {
     debugLines.push({
-      component: 'Distressing & Vintage Wash',
+      component: item.key === 'effect' ? 'Garment effect' : item.description,
+      description: item.description,
       type: 'variable',
-      rate: distressingUnitPkr,
-      unitCostPkr: distressingUnitPkr,
-      totalPkr: totalDistressingPkr,
+      unitCostPkr: item.unitPkr,
+      totalPkr: item.unitPkr * qty,
     });
   }
+  const additionUnitPkr = key => factoryAdditions.filter(item=>item.key===key).reduce((total,item)=>total+item.unitPkr,0);
 
   // -------------------------------------------------------------
   // 6. TRIMS & PACKAGING
@@ -409,7 +403,7 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
     totalStitchingPkr +
     fixedPatternPkr +
     totalEmbroideryPkr +
-    totalDistressingPkr +
+    factoryAdditions.reduce((total,item)=>total+item.unitPkr*qty,0) +
     totalTrimsPkr;
 
   const factoryCostPerUnitPkr = Math.round(totalFactoryCostPkr / qty);
@@ -452,7 +446,9 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
     pattern: +((patternUnitCostPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
     embroidery: +((embroideryUnitPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
     trims: +((trimsUnitPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
-    distressing: +((distressingUnitPkr / fxRate) / (1 - marginDecimal)).toFixed(2),
+    distressing: +((additionUnitPkr('effect') / fxRate) / (1 - marginDecimal)).toFixed(2),
+    zipper: +((additionUnitPkr('zipper') / fxRate) / (1 - marginDecimal)).toFixed(2),
+    fuelMisc: +((additionUnitPkr('fuelMisc') / fxRate) / (1 - marginDecimal)).toFixed(2),
     shipping: shippingUnitUsd,
     landedUnitUsd,
     unitPriceUsd,
@@ -476,6 +472,7 @@ export function calculateSingleQuote(spec = {}, quantity = 1, options = {}) {
       shippingWeightKg: shippingEstimate.weightKg,
       shippingRatePerKgUsd: shippingEstimate.ratePerKgUsd,
       shippingWeightEstimated: shippingEstimate.estimated,
+      gsmSurchargeUsd: shippingEstimate.gsmSurchargeUsd,
       shippingUnitUsd,
       landedUnitUsd,
       marginPercent: marginPct,
@@ -514,6 +511,7 @@ export function generateQuotation(spec = {}, requestedQuantity = 50, options = {
         quantity: 1,
         unitPriceUsd: sampleQuote.unitPriceUsd,
         totalPriceUsd: sampleQuote.totalPriceUsd,
+        totalPricePkr: sampleQuote.totalPricePkr,
         breakdownUsd: sampleQuote.breakdownUsd,
         costing: sampleQuote.costing,
       },
@@ -554,6 +552,7 @@ export function generateQuotation(spec = {}, requestedQuantity = 50, options = {
       quantity: reqQty,
       unitPriceUsd: requestedQuote.unitPriceUsd,
       totalPriceUsd: requestedQuote.totalPriceUsd,
+      totalPricePkr: requestedQuote.totalPricePkr,
       breakdownUsd: requestedQuote.breakdownUsd,
       costing: requestedQuote.costing,
     },

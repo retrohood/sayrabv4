@@ -49,14 +49,39 @@ const extractionWithoutEvidence = quotationReview({
 assert.deepEqual(extractionWithoutEvidence.missing.map(item=>item.field),['quantity']);
 assert.equal(extractionWithoutEvidence.proposal.material,'satin');
 assert.equal(extractionWithoutEvidence.proposal.gsm,400);
-const priceAt = gsm => calculateJobQuote({...satin,gsm},satinAnalysis,{whatsapp:true}).quotation.requestedOrder;
+const priceAt = gsm => calculateJobQuote({...satin,gsm},satinAnalysis).quotation.requestedOrder;
 assert.equal(priceAt(374).costing.shippingUnitUsd,priceAt(350).costing.shippingUnitUsd);
-assert.equal(priceAt(375).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,1);
-assert.equal(priceAt(400).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,2);
+assert.equal(priceAt(375).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,2);
+assert.equal(priceAt(400).costing.shippingUnitUsd-priceAt(350).costing.shippingUnitUsd,4);
 const fabricBaseAt = gsm => calculateSingleQuote({garment_type:'jacket',fabric:{name:'satin',gsm,consumption_kg:1}},
   16,{quotationGsmPricing:true}).debugLines.find(line=>line.component==='Fabric').unitCostPkr;
 assert.equal(fabricBaseAt(375),1498);
 assert.equal(fabricBaseAt(400),1596);
+const layeredTechPack = {
+  techPackInfo:{garmentType:'zipup',styleName:'Sunfade zip-up',has_zipper:true,
+    effects:[{name:'Sun fade',target:'garment'}]},
+  effects:[{name:'Sunfaded',target:'garment'},{name:'Custom aged coating',target:'zipper'}],
+  decorations:[
+    {name:'Crest ink base',artwork_id:'crest',layer:1,technique:'screen_printing',placement:'left_chest',width_in:6,height_in:6,color_count:2},
+    {name:'Primary stitching',artwork_id:'crest',layer:2,technique:'flat_embroidery',placement:'left_chest',width_in:4,height_in:2},
+    {name:'Secondary stitching',artwork_id:'crest',layer:3,technique:'flat_embroidery',placement:'left_chest',width_in:2,height_in:2},
+  ],
+};
+const layeredReview=quotationReview(layeredTechPack,{quantity:16,gsm:400});
+assert.deepEqual(layeredReview.missing,[]);
+assert.equal(layeredReview.proposal.has_zipper,true);
+assert.deepEqual(layeredReview.proposal.effects,[{name:'Sunfade',target:'garment'},{name:'Custom aged coating',target:'zipper'}]);
+const layered=await processQuotationJob({_id:randomUUID(),answers:{quantity:16,gsm:400},reviewRequested:true,reviewConfirmed:true,analysis:layeredTechPack});
+assert.equal(layered.status,'completed');
+assert.deepEqual(layered.facts.decorations.map(d=>d.layer),[1,2,3]);
+const breakdown=layered.quote.debug.requestedDebug;
+const artwork=breakdown.find(line=>line.component==='Embellishments & Embroidery');
+assert.deepEqual(artwork.details.map(line=>line.layer),[1,2,3]);
+assert.ok(artwork.details.every(line=>line.unitCostPkr>0));
+assert.equal(breakdown.find(line=>line.component==='Zipper').unitCostPkr,120);
+assert.deepEqual(breakdown.filter(line=>line.component==='Garment effect').map(line=>line.unitCostPkr),[500,500]);
+assert.equal(breakdown.find(line=>line.component==='Fuel and miscellaneous charges').unitCostPkr,150);
+assert.equal(layered.quote.requestedOrder.costing.gsmSurchargeUsd,4);
 const satinJob=await processQuotationJob({_id:randomUUID(),answers:{quantity:16,gsm:400},reviewRequested:true,reviewConfirmed:true,analysis:satinAnalysis});
 assert.equal(satinJob.status,'completed');
 assert.equal(satinJob.facts.gsm,400);

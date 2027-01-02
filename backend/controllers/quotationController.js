@@ -8,7 +8,8 @@ import { isDatabaseConnected } from '../utils/demoAuth.js';
 import { inMemoryDB } from '../utils/inMemoryDB.js';
 import { sampleExtractions } from '../services/quotationData.js';
 import { calculateQuotation } from '../services/quotationEngine.js';
-import { generateQuotation, calculateSingleQuote } from '../services/pricingEngine.js';
+import { generateQuotation, calculateSingleQuote, USD_EXCHANGE_RATE } from '../services/pricingEngine.js';
+import { garmentEffects } from '../services/garmentFinishes.js';
 import {
   extractTechPackInfo,
   identifyLogosAndEmbellishments,
@@ -166,6 +167,9 @@ export const calculateDualQuotation = async (req, res) => {
         size_reference: techPackInfo?.selectedSize || 'XL',
       },
       garment_type: techPackInfo?.garmentType || 'polo',
+      effects: garmentEffects(techPackInfo?.effects),
+      hasZipper: techPackInfo?.has_zipper,
+      quotationGsmPricing: true,
       sizes: techPackInfo?.sizeChart?.rows ? ['S', 'M', 'L', 'XL', 'XXL'] : ['XL'],
       measurements: techPackInfo?.referenceMeasurements || { chest_in: 26.5, length_in: 29.0 },
       sizeChart: techPackInfo?.sizeChart || null,
@@ -193,11 +197,25 @@ export const calculateDualQuotation = async (req, res) => {
     };
 
     // 1. Calculate Deterministic Version 1.0 Quotation (Independent Sample Q=1 and Requested Q)
-    const deterministicQuote = generateQuotation(designSpec, designSpec.quantity, pricingOptions);
+    const deterministicQuote = generateQuotation(designSpec, designSpec.quantity, {...pricingOptions,quotationGsmPricing:true});
+    const order=deterministicQuote.requestedOrder;
+    const referenceRate=Number(pricingOptions.fxRate || USD_EXCHANGE_RATE);
+    const lines=deterministicQuote.debug.requestedDebug.flatMap(item=>{
+      const category = ({
+        'Fabric':'fabric','Trims, Labels & Packaging':'trim','Zipper':'trim','Garment effect':'effect',
+        'Pattern Development':'fixed','Fuel and miscellaneous charges':'fixed','Embellishments & Embroidery':'embellishment',
+      })[item.component] || 'construction';
+      if (category==='embellishment') return item.details.map(detail=>({
+        category, description:[detail.name,detail.placement,detail.technique,detail.layer>1?'Layer '+detail.layer:null].filter(Boolean).join(' / '),
+        amount:detail.totalPkr,
+      }));
+      return [{category,description:item.description || item.component,amount:item.totalPkr}];
+    });
 
     // Quotation A object formatted with backward compatibility
     const quotationA = {
       totals: {
+        mfgCostUsd: Number((order.costing.factoryCostPkr/referenceRate).toFixed(2)),
         landedUnitUsd: deterministicQuote.requestedOrder.unitPriceUsd,
         totalLandedUsd: deterministicQuote.requestedOrder.totalPriceUsd,
         fobUnitUsd: deterministicQuote.requestedOrder.costing.fobUnitUsd,
@@ -211,7 +229,8 @@ export const calculateDualQuotation = async (req, res) => {
       status: deterministicQuote.status,
       confidence: deterministicQuote.confidence,
       debug: deterministicQuote.debug,
-      lines: calculateQuotation(designSpec, pricingOptions)?.lines || [],
+      lines,
+      fxRate:referenceRate,
     };
 
     // 2. Calculate Quotation B: Gemini Direct Market AI Benchmark

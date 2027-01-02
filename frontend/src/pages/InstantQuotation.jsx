@@ -211,6 +211,11 @@ export default function InstantQuotation({ inDashboard = false }) {
       });
 
       const detectedDecorations = step2Res.data.decorations || [];
+      setTechPackInfo({
+        ...extractedInfo,
+        has_zipper: step2Res.data.has_zipper ?? extractedInfo.has_zipper,
+        effects: [...(extractedInfo.effects || []), ...(step2Res.data.effects || [])],
+      });
       setDecorations(detectedDecorations);
       setMockupScaleReference(step2Res.data.mockupScaleReference);
 
@@ -301,6 +306,9 @@ export default function InstantQuotation({ inDashboard = false }) {
             },
             fabrics: [techPackInfo?.fabric || { name: 'Double Knit Fabric', gsm: 300 }],
             decorations,
+            effects: techPackInfo?.effects,
+            hasZipper: techPackInfo?.has_zipper,
+            quotationGsmPricing: true,
           },
         });
         quoteId = res.data._id;
@@ -1454,6 +1462,7 @@ export default function InstantQuotation({ inDashboard = false }) {
                           </span>
                           <span className="text-[10px] text-[#64748b]">
                             {quotationA?.costing?.shippingWeightKg != null ? `${quotationA.costing.shippingWeightKg} kg × ${quotationA.costing.shippingRatePerKgUsd}/kg (estimated)` : 'Courier estimate'}
+                            {quotationA?.costing?.gsmSurchargeUsd > 0 && ` + $${quotationA.costing.gsmSurchargeUsd} heavy-fabric adjustment per unit`}
                           </span>
                         </div>
                       </div>
@@ -1940,13 +1949,15 @@ export default function InstantQuotation({ inDashboard = false }) {
                     {decorations.map((d, i) => (
                       <div key={i} className="flex items-center justify-between border-b border-slate-100 py-1">
                         <span className="font-semibold text-slate-700">{d.name} ({d.placement})</span>
-                        <span className="font-mono text-slate-600">{d.techniqueLabel || d.technique} • {d.dimensions?.width_in}"×{d.dimensions?.height_in}"</span>
+                        <span className="font-mono text-slate-600">{d.techniqueLabel || d.technique} • {d.width_in ?? d.dimensions?.width_in}"×{d.height_in ?? d.dimensions?.height_in}"{d.layer > 1 ? ` • Layer ${d.layer}` : ''}</span>
                       </div>
                     ))}
                   </div>
-                  <div className="pt-2 text-[11px] text-slate-500">
-                    Trims: Placket buttons (3x), Rib collar and cuffs, woven size labels.
-                  </div>
+                  {quotationA.lines.some(line => line.category === 'effect' || line.description === 'Zipper') && (
+                    <div className="pt-2 text-[11px] text-slate-500">
+                      {quotationA.lines.filter(line => line.category === 'effect' || line.description === 'Zipper').map(line=>line.description).join(' • ')}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1960,7 +1971,7 @@ export default function InstantQuotation({ inDashboard = false }) {
                     <tr className="border-b-2 border-slate-900 text-slate-900">
                       <th className="py-2 font-bold">Category</th>
                       <th className="py-2 font-bold">Process / Item Description</th>
-                      <th className="py-2 font-bold text-right">Rate (PKR)</th>
+                      <th className="py-2 font-bold text-right">Order cost (PKR)</th>
                       <th className="py-2 font-bold text-right">Amount (USD)</th>
                     </tr>
                   </thead>
@@ -1971,7 +1982,7 @@ export default function InstantQuotation({ inDashboard = false }) {
                         <td className="py-2 text-slate-800">{line.description}</td>
                         <td className="py-2 text-right font-mono text-slate-700">PKR {formatCurrency(line.amount)}</td>
                         <td className="py-2 text-right font-mono font-bold text-slate-900">
-                          ${(line.amount / 273).toFixed(2)}
+                          ${(line.amount / (quotationA.fxRate || 273)).toFixed(2)}
                         </td>
                       </tr>
                     ))}
@@ -1991,7 +2002,7 @@ export default function InstantQuotation({ inDashboard = false }) {
                     <span className="font-mono">${quotationA.totals.fobUnitUsd} USD</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>Air Freight Courier ($10.00/kg):</span>
+                    <span>Estimated courier per unit:</span>
                     <span className="font-mono">+${quotationA.totals.shippingUnitUsd} USD</span>
                   </div>
                   <div className="flex justify-between text-slate-900 font-black text-sm border-t-2 border-slate-900 pt-2">

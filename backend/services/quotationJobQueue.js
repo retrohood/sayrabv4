@@ -97,11 +97,13 @@ async function saveProject(job,result) {
   const fabric = {name:facts.material,gsm:facts.gsm};
   const designSpec = {quantity:facts.quantity,sizes:facts.sizes,
     garment_type:garmentType,garment:{type:garmentType,style},
+    hasZipper:facts.has_zipper,effects:facts.effects,quotationGsmPricing:true,
     fabric,fabrics:[fabric],decorations:facts.decorations};
   const order = result.quote.requestedOrder;
   const calculation = {totals:{
     fobUnitUsd:order.costing.fobUnitUsd,shippingUnitUsd:order.costing.shippingUnitUsd,
     landedUnitUsd:order.unitPriceUsd,finalTotal:order.totalPricePkr,
+    gsmSurchargeUsd:order.costing.gsmSurchargeUsd,
   }};
   await Quotation.updateOne({_id:job.projectId,owner:job.owner},{$setOnInsert:{
     projectName:style,orderType:facts.quantity === 1 ? 'sample' : 'bulk',quantity:facts.quantity,

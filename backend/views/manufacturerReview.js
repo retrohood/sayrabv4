@@ -46,6 +46,8 @@ async function openQuote() {
     ['Reference',quote.id],['Garment',quote.garment],['Quantity',quote.quantity],
     ['Fabric',quote.fabric],['Fabric weight',quote.gsm ? quote.gsm+' GSM' : null],
     ['Size range',quote.sizes?.join(', ')],['Ship to',quote.destination],
+    ...(quote.hasZipper ? [['Closure','Zipper']] : []),
+    ...(quote.effects?.length ? [['Finishes',quote.effects.map(effect=>effect.name+(effect.target==='zipper'?' (zipper)':'')).join(', ')]] : []),
   ]);
   listDetails('#estimate',[
     ['Production per garment',quote.production == null ? null : usd.format(quote.production)],
@@ -59,7 +61,7 @@ async function openQuote() {
     const row = document.createElement('li');
     row.textContent=[item.name,item.placement?.replaceAll('_',' '),item.technique?.replaceAll('_',' '),
       item.width_in && item.height_in ? item.width_in+' × '+item.height_in+' in' : '',
-      item.color_count ? item.color_count+' ink colors' : ''].filter(Boolean).join(' · ');
+      item.color_count ? item.color_count+' ink colors' : '',item.layer>1 ? 'Layer '+item.layer : ''].filter(Boolean).join(' · ');
     decorations.append(row);
   }
   if (!details.length) decorations.textContent='No decorations included in the estimate.';

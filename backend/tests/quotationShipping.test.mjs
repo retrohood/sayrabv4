@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import { calculateSingleQuote, estimateShipping, generateQuotation } from '../services/pricingEngine.js';
 import { generateGeminiMarketQuotation } from '../services/geminiTechPackService.js';
+import { calculateQuotation } from '../services/quotationEngine.js';
 const spec = {garment: {type:'zip_up', style:'320 GSM cotton zip-up'}, fabric:{name:'cotton',gsm:320}, decorations:[]};
 const shipping = estimateShipping(spec);
 assert.equal(shipping.weightKg, 1);
 assert.equal(shipping.unitUsd, 10);
 assert.equal(estimateShipping({...spec, fabric:{gsm:400}}).unitUsd,12.5);
 assert.equal(estimateShipping({...spec, packedWeightKg:1.25}).unitUsd,12.5);
+assert.equal(estimateShipping({...spec,fabric:{gsm:375},packedWeightKg:1.25},{quotationGsmPricing:true}).unitUsd,14.5);
+const fixedCosts=calculateQuotation({...spec,quantity:20,quotationGsmPricing:true,
+  fabric:{name:'cotton',gsm:400},effects:['Sunfade','Sun faded'],trims:[{type:'zipper',quantity:2}]});
+assert.equal(fixedCosts.lines.filter(line=>line.description==='Zipper').length,1);
+assert.equal(fixedCosts.lines.find(line=>line.description==='Zipper').amount,2400);
+assert.equal(fixedCosts.lines.find(line=>line.description==='Sunfade').amount,10000);
+assert.equal(fixedCosts.lines.find(line=>line.description==='Fuel and miscellaneous charges').amount,3000);
+const withoutZip=calculateSingleQuote({garment:{type:'jacket',style:'Button-front jacket'},hasZipper:false},20);
+assert.equal(withoutZip.breakdownUsd.zipper,0);
 for (const qty of [1, 3, 4, 30, 100]) {
   const q=calculateSingleQuote(spec,qty);
   assert.equal(q.costing.shippingUnitUsd,10);

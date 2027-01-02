@@ -76,7 +76,8 @@ export async function readManufacturerReview(access) {
   const proposal = quote.manufacturerProposal || {};
   return {id:quote._id,project:quote.projectName,quantity:quote.quantity,destination:quote.shippingAddress?.country,
     garment:spec.garment?.style || spec.garment_type,fabric:fabric.name,gsm:fabric.gsm,sizes:spec.sizes,
-    decorations:spec.decorations,production:totals.fobUnitUsd,shipping:totals.shippingUnitUsd,
+    decorations:spec.decorations,effects:spec.effects,hasZipper:spec.hasZipper,
+    production:totals.fobUnitUsd,shipping:totals.shippingUnitUsd,
     estimate:totals.landedUnitUsd,status:quote.status,editable:reviewable.includes(quote.status),
     proposal:{fabric:proposal.adjustedSpecifications?.fabric,gsm:proposal.adjustedSpecifications?.gsm,
       price:proposal.landedUnitUsd,leadDays:proposal.estimatedLeadDays,notes:proposal.customNotes}};

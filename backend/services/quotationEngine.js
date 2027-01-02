@@ -1,5 +1,7 @@
 import { historicalQuotations, pricingConfig, rateCards } from './quotationData.js';
 import { findRate, normalizeRateKey, priceRate, roundMoney } from './rateEngine.js';
+import { quotationGsmSteps, heavyFabricShippingUsd } from './pricingEngine.js';
+import { quotationFinishes } from './garmentFinishes.js';
 
 const confidenceNeedsReview = (confidence) =>
   String(confidence || '').toUpperCase() === 'LOW' || Number(confidence) < 0.65;
@@ -21,6 +23,7 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
   const normalizedGarment = garmentType === 'rugby_polo' ? 'polo' : garmentType;
   const quantity = getQuantity(designSpec, warnings);
   const fxRate = Number(options.fxRate ?? pricingConfig.fx_pkr_per_usd ?? 273);
+  const gsmPricing = options.quotationGsmPricing || designSpec.quotationGsmPricing;
 
   // 30% Gross margin default as requested
   const marginPct = Number(options.marginPct ?? designSpec.marginPct ?? 30);
@@ -36,6 +39,7 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
     confidence = 'HIGH',
     source = 'rate_table',
     lineWarnings = [],
+    rateScale = 1,
   }) => {
     const warningsForLine = [...lineWarnings];
     let unitPrice = 0;
@@ -44,7 +48,7 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
       warningsForLine.push(`No approved rate for ${category}/${technique}`);
     } else {
       const priced = priceRate({ rate, area });
-      unitPrice = priced.unitPrice;
+      unitPrice = priced.unitPrice * rateScale;
       warningsForLine.push(...priced.warnings);
     }
 
@@ -113,6 +117,7 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
       rate: findRate({ category: 'fabric', technique, garmentType: normalizedGarment }),
       basis: consumption,
       confidence,
+      rateScale: gsmPricing ? 1 + 0.07 * quotationGsmSteps(fabric.gsm) : 1,
     });
   });
 
@@ -121,8 +126,8 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
   decorations.forEach((decoration) => {
     const technique = normalizeRateKey(decoration.technique || decoration.type);
     const rate = findRate({ category: 'embellishment', technique, garmentType: normalizedGarment });
-    const width = Number(decoration.width_in ?? decoration.widthIn ?? decoration.width);
-    const height = Number(decoration.height_in ?? decoration.heightIn ?? decoration.height);
+    const width = Number(decoration.width_in ?? decoration.dimensions?.width_in ?? decoration.widthIn ?? decoration.width);
+    const height = Number(decoration.height_in ?? decoration.dimensions?.height_in ?? decoration.heightIn ?? decoration.height);
     const area = width && height ? roundMoney(width * height) : null;
     const lineWarnings = [];
     let basis = Number(decoration.quantity || decoration.count) || 1;
@@ -153,6 +158,7 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
 
   trims.forEach((trim) => {
     const technique = normalizeRateKey(trim.type);
+    if (/\b(?:zipper|zip fastener)\b/i.test((trim.type || '')+' '+(trim.name || ''))) return;
     addLine({
       category: 'trim',
       technique,
@@ -163,18 +169,14 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
     });
   });
 
-  // 5. Fixed costs (Fuel/misc overhead)
-  const hasFuel = lines.some((l) => l.category === 'fixed' && l.description.toLowerCase().includes('fuel'));
-  if (!hasFuel) {
-    const fuelRate = findRate({ category: 'fixed', technique: 'fuel_misc', garmentType: normalizedGarment });
-    if (fuelRate) {
-      addLine({
-        category: 'fixed',
-        technique: 'fuel_misc',
-        description: fuelRate.name || 'Factory Fuel & Generator Misc',
-        rate: fuelRate,
-      });
-    }
+  // 5. Zipper, effects, and fuel are fixed rates per garment.
+  for (const item of quotationFinishes(designSpec)) {
+    addLine({
+      category: item.key === 'zipper' ? 'trim' : item.key === 'effect' ? 'effect' : 'fixed',
+      technique: item.key,
+      description: item.description,
+      rate: {code:item.key,method:'fixed',scope:'per_unit',rate:item.unitPkr},
+    });
   }
 
   // Cost Aggregations
@@ -192,7 +194,8 @@ export const calculateQuotation = (designSpec = {}, options = {}) => {
   // International Shipping Calculation: default $10.00 / kg
   const garmentWeightKg = pricingConfig.shipping?.estimated_weight_kg_per_garment?.[normalizedGarment] || 0.65;
   const shippingUsdPerKg = 10.0; // default $10 per kg as requested
-  const shippingPerUnitUsd = roundMoney(garmentWeightKg * shippingUsdPerKg);
+  const gsm = designSpec.fabric?.gsm ?? designSpec.fabrics?.[0]?.gsm;
+  const shippingPerUnitUsd = roundMoney(garmentWeightKg * shippingUsdPerKg + (gsmPricing ? heavyFabricShippingUsd(gsm) : 0));
   const shippingUnitPkr = roundMoney(shippingPerUnitUsd * fxRate);
   const totalShippingPkr = roundMoney(shippingUnitPkr * quantity);
   const totalShippingUsd = roundMoney(shippingPerUnitUsd * quantity);
